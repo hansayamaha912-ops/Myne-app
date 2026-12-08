@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '../../src/lib/supabase';
-import { Upload, ArrowLeft, Loader2 } from 'lucide-react';
+import { Upload, ArrowLeft, Loader2, CheckCircle2 } from 'lucide-react';
 import Link from 'next/link';
 
 export default function SubmitPage() {
@@ -11,6 +11,8 @@ export default function SubmitPage() {
   const supabase = createClient();
 
   const [file, setFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
   const [title, setTitle] = useState('');
   const [authorName, setAuthorName] = useState('');
   const [caption, setCaption] = useState('');
@@ -26,6 +28,33 @@ export default function SubmitPage() {
     return 'image';
   };
 
+  const handleFileSelect = (selectedFile: File) => {
+    setFile(selectedFile);
+    if (selectedFile.type.startsWith('image/')) {
+      setPreviewUrl(URL.createObjectURL(selectedFile));
+    } else {
+      setPreviewUrl(null);
+    }
+  };
+
+  // ドラッグ＆ドロップ処理
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(true);
+  };
+
+  const handleDragLeave = () => {
+    setIsDragging(false);
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      handleFileSelect(e.dataTransfer.files[0]);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!file || !title.trim() || !authorName.trim()) {
@@ -36,7 +65,6 @@ export default function SubmitPage() {
     setIsSubmitting(true);
 
     try {
-      // 1. 最新のZINEのIDを取得
       const { data: latestZine } = await supabase
         .from('zines')
         .select('id')
@@ -46,7 +74,6 @@ export default function SubmitPage() {
 
       if (!latestZine) throw new Error('投稿先のZINEが見つかりません');
 
-      // 2. Supabase Storage へファイルをアップロード
       const fileExt = file.name.split('.').pop();
       const fileName = `${Date.now()}-${Math.random().toString(36).substring(2)}.${fileExt}`;
       const filePath = `uploads/${fileName}`;
@@ -57,12 +84,10 @@ export default function SubmitPage() {
 
       if (uploadError) throw uploadError;
 
-      // 3. 公開URLを取得
       const { data: { publicUrl } } = supabase.storage
         .from('zine-media')
         .getPublicUrl(filePath);
 
-      // 4. posts テーブルにレコード登録
       const mediaType = detectMediaType(file.name);
 
       const { error: insertError } = await supabase.from('posts').insert([
@@ -78,7 +103,7 @@ export default function SubmitPage() {
 
       if (insertError) throw insertError;
 
-      router.push('/');
+      router.push(`/zine/${latestZine.id}`);
       router.refresh();
     } catch (err: any) {
       alert(`エラー: ${err.message || '投稿に失敗しました'}`);
@@ -99,22 +124,51 @@ export default function SubmitPage() {
 
         <div className="border border-zinc-800 rounded-xl p-6 bg-zinc-900/60 backdrop-blur">
           <h1 className="text-xl font-semibold mb-1">作品を寄稿する</h1>
-          <p className="text-xs text-zinc-400 mb-6 font-mono">Tokyo / Week 50 に追加されます</p>
+          <p className="text-xs text-zinc-400 mb-6 font-mono">Tokyo / Week 50 に自動製本されます</p>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-zinc-400 mb-1">ファイル選択</label>
-              <label className="flex flex-col items-center justify-center w-full h-32 border border-dashed border-zinc-700 rounded-lg cursor-pointer hover:border-zinc-500 bg-zinc-900 transition">
-                <Upload size={20} className="text-zinc-500 mb-2" />
-                <span className="text-xs text-zinc-400 text-center px-4 truncate max-w-full">
-                  {file ? file.name : '画像・動画・音楽・3D (.glb) を選択'}
-                </span>
+              <label className="block text-xs font-medium text-zinc-400 mb-1">作品ファイル</label>
+              <div
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+                className={`relative flex flex-col items-center justify-center w-full min-h-[160px] border border-dashed rounded-lg transition overflow-hidden ${
+                  isDragging
+                    ? 'border-indigo-400 bg-indigo-500/10'
+                    : 'border-zinc-700 bg-zinc-900/80 hover:border-zinc-500'
+                }`}
+              >
+                {previewUrl ? (
+                  <div className="relative w-full h-44 flex items-center justify-center bg-black/40">
+                    <img src={previewUrl} alt="Preview" className="max-h-full object-contain p-2" />
+                    <span className="absolute bottom-2 right-2 bg-black/70 text-[10px] px-2 py-0.5 rounded text-zinc-300">
+                      変更するにはクリックまたは再投下
+                    </span>
+                  </div>
+                ) : (
+                  <div className="p-4 text-center">
+                    <Upload size={24} className="mx-auto text-zinc-500 mb-2" />
+                    <p className="text-xs text-zinc-300 font-medium mb-1">
+                      ここにファイルをドラッグ＆投下
+                    </p>
+                    <p className="text-[11px] text-zinc-500">
+                      画像・動画・音楽・3D (.glb) またはクリックして選択
+                    </p>
+                  </div>
+                )}
                 <input
                   type="file"
-                  className="hidden"
-                  onChange={(e) => setFile(e.target.files?.[0] || null)}
+                  className="absolute inset-0 opacity-0 cursor-pointer"
+                  onChange={(e) => e.target.files?.[0] && handleFileSelect(e.target.files[0])}
                 />
-              </label>
+              </div>
+              {file && (
+                <div className="flex items-center gap-1.5 mt-2 text-xs text-emerald-400">
+                  <CheckCircle2 size={13} />
+                  <span className="truncate">{file.name} ({(file.size / 1024 / 1024).toFixed(2)} MB)</span>
+                </div>
+              )}
             </div>
 
             <div>
@@ -124,7 +178,7 @@ export default function SubmitPage() {
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="作品のタイトル"
+                placeholder="作品タイトル"
                 className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500"
               />
             </div>
@@ -142,11 +196,11 @@ export default function SubmitPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-zinc-400 mb-1">ひとこと / キャプション</label>
+              <label className="block text-xs font-medium text-zinc-400 mb-1">キャプション / ボツ理由など</label>
               <textarea
                 value={caption}
                 onChange={(e) => setCaption(e.target.value)}
-                placeholder="制作意図やボツ理由など（任意）"
+                placeholder="制作背景や断片的なメモ（任意）"
                 rows={2}
                 className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500 resize-none"
               />
@@ -160,7 +214,7 @@ export default function SubmitPage() {
               {isSubmitting ? (
                 <>
                   <Loader2 size={16} className="animate-spin" />
-                  アップロード中...
+                  ZINEを製本中...
                 </>
               ) : (
                 'ZINEに追加する'
