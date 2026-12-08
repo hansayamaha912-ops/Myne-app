@@ -5,7 +5,6 @@ import { useParams } from 'next/navigation';
 import { createClient } from '../../../src/lib/supabase';
 import { motion, AnimatePresence, type Variants, type PanInfo } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Plus, Loader2, Maximize2, Star, ArrowLeft } from 'lucide-react';
-import Link from 'next/link';
 
 function ZineViewerContent() {
   const { id } = useParams();
@@ -17,7 +16,7 @@ function ZineViewerContent() {
   const [direction, setDirection] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  // スター（いいね）
+  // スター管理
   const [clientId, setClientId] = useState<string>('');
   const [likedPosts, setLikedPosts] = useState<{ [postId: string]: boolean }>({});
   const [isBreathing, setIsBreathing] = useState(false);
@@ -42,7 +41,6 @@ function ZineViewerContent() {
           .eq('id', id)
           .single();
 
-        // 投稿日時が古い順（1枚目から順にページ化）で確実に取得
         const { data: postsData } = await supabase
           .from('posts')
           .select('*')
@@ -140,6 +138,7 @@ function ZineViewerContent() {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'ArrowRight') nextSlide();
       if (e.key === 'ArrowLeft') prevSlide();
+      if (e.key === 'Escape') window.location.href = '/';
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
@@ -184,31 +183,31 @@ function ZineViewerContent() {
 
   return (
     <main className="h-screen w-screen bg-[#050507] text-zinc-100 flex flex-col justify-center items-center select-none overflow-hidden relative">
-      {/* ★画面上部に絶対固定するヘッダー（絶対に消えない）★ */}
-      <header className="fixed top-0 inset-x-0 h-16 z-50 bg-[#050507]/90 backdrop-blur-md border-b border-zinc-900/90 px-6 flex items-center justify-between">
-        <Link
+      {/* 画面上部ヘッダー（z-[999] で確実にクリック可能） */}
+      <header className="fixed top-0 inset-x-0 h-16 z-[999] bg-[#050507]/95 backdrop-blur-md border-b border-zinc-900/90 px-6 flex items-center justify-between pointer-events-auto">
+        <a
           href="/"
-          className="text-xs font-mono tracking-widest text-zinc-400 hover:text-white transition flex items-center gap-1.5 py-2 px-3 rounded hover:bg-zinc-900"
+          className="text-xs font-mono tracking-widest text-zinc-400 hover:text-white transition flex items-center gap-1.5 py-2 px-3 rounded hover:bg-zinc-900 cursor-pointer"
         >
           <ArrowLeft size={14} /> SHELF
-        </Link>
+        </a>
 
-        <div className="text-center font-mono">
+        <div className="text-center font-mono pointer-events-none">
           <div className="text-xs uppercase tracking-widest text-zinc-200 font-semibold">{zine?.title}</div>
           <div className="text-[10px] text-zinc-500 tracking-wider">
             PAGE {posts.length > 0 ? currentIndex + 1 : 0} / {posts.length}
           </div>
         </div>
 
-        <Link
+        <a
           href="/submit"
-          className="inline-flex items-center gap-1 text-xs px-3.5 py-1.5 bg-zinc-100 text-zinc-900 rounded font-medium hover:bg-white transition"
+          className="inline-flex items-center gap-1 text-xs px-3.5 py-1.5 bg-zinc-100 text-zinc-900 rounded font-medium hover:bg-white transition cursor-pointer"
         >
           <Plus size={13} /> 寄稿する
-        </Link>
+        </a>
       </header>
 
-      {/* 本の立体ステージ（画面の中央に収まるサイズに制限） */}
+      {/* 本の立体ステージ */}
       <div className="relative w-full max-w-xl aspect-[3/4] max-h-[64vh] flex items-center justify-center [perspective:2200px] z-10 my-auto">
         <div className="absolute inset-x-8 -bottom-6 h-12 bg-black/95 blur-2xl rounded-[100%] pointer-events-none" />
 
@@ -329,7 +328,7 @@ function ZineViewerContent() {
                   </a>
                 </motion.div>
 
-                {/* 奥付・タイポグラフィ */}
+                {/* 奥付 */}
                 <div className="mt-4 pt-3 border-t border-zinc-800/80 flex justify-between items-end gap-4 z-10">
                   <div className="space-y-0.5 max-w-[70%]">
                     <div className="flex items-center gap-2">
@@ -367,8 +366,8 @@ function ZineViewerContent() {
         )}
       </div>
 
-      {/* ★画面下部に絶対固定するフッター（絶対に消えない）★ */}
-      <footer className="fixed bottom-0 inset-x-0 h-16 z-50 bg-[#050507]/90 backdrop-blur-md border-t border-zinc-900/90 px-6 flex items-center justify-between font-mono text-xs max-w-xl mx-auto">
+      {/* 画面下部フッター（z-[999] で固定） */}
+      <footer className="fixed bottom-0 inset-x-0 h-16 z-[999] bg-[#050507]/95 backdrop-blur-md border-t border-zinc-900/90 px-6 flex items-center justify-between font-mono text-xs max-w-xl mx-auto pointer-events-auto">
         <button
           type="button"
           onClick={prevSlide}

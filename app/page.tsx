@@ -12,26 +12,21 @@ export default function BookshelfPage() {
   const supabase = createClient();
   const [zines, setZines] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showSplash, setShowSplash] = useState(false);
+
+  // スプラッシュ画面（リロード時にも必ず1.3秒表示）
+  const [showSplash, setShowSplash] = useState(true);
 
   // 本を机の中央に持ってきた状態
   const [selectedZine, setSelectedZine] = useState<any | null>(null);
   const [isOpening, setIsOpening] = useState(false);
 
   useEffect(() => {
-    // セッションで1度だけスプラッシュを表示
-    if (typeof window !== 'undefined' && !sessionStorage.getItem('myne_splash_shown')) {
-      setShowSplash(true);
-      sessionStorage.setItem('myne_splash_shown', 'true');
-      const timer = setTimeout(() => setShowSplash(false), 1200);
-      return () => clearTimeout(timer);
-    }
-  }, []);
+    const timer = setTimeout(() => {
+      setShowSplash(false);
+    }, 1300);
 
-  useEffect(() => {
     const fetchZines = async () => {
       try {
-        // ZINE一覧を取得
         const { data: zineList, error: zineError } = await supabase
           .from('zines')
           .select('*')
@@ -40,14 +35,13 @@ export default function BookshelfPage() {
 
         if (zineError) throw zineError;
 
-        // 各ZINEの「投稿日時が一番古い1枚目の作品」を確実にカバー画像として自動バインド
         const fullZines = await Promise.all(
           (zineList || []).map(async (zine) => {
             const { data: posts } = await supabase
               .from('posts')
               .select('id, title, author_name, media_url, media_type, created_at')
               .eq('zine_id', zine.id)
-              .order('created_at', { ascending: true }); // 1枚目を先頭にする
+              .order('created_at', { ascending: true });
 
             return {
               ...zine,
@@ -66,23 +60,22 @@ export default function BookshelfPage() {
     };
 
     fetchZines();
+    return () => clearTimeout(timer);
   }, []);
 
-  // 1. 本棚から選んで画面中央に持ってくる（静止）
   const handleSelectBook = (zine: any) => {
     setSelectedZine(zine);
     setIsOpening(false);
   };
 
-  // 2. 中央の本をタップして、1.6秒かけて表紙を開く
   const handleStartOpening = () => {
     if (isOpening || !selectedZine) return;
     setIsOpening(true);
 
-    // 1.6秒かけて完全に表紙が開ききってから自然にビューアへ
+    // 1.6秒かけて表紙が開ききったところで遷移
     setTimeout(() => {
-      router.push(`/zine/${selectedZine.id}`);
-    }, 1550);
+      window.location.href = `/zine/${selectedZine.id}`;
+    }, 1600);
   };
 
   const handleCloseModal = () => {
@@ -92,18 +85,19 @@ export default function BookshelfPage() {
 
   return (
     <main className="min-h-screen bg-[#060608] text-zinc-100 selection:bg-zinc-800 relative overflow-x-hidden">
-      {/* 1. スプラッシュ */}
+      {/* 1. ミニマル・スプラッシュ画面 */}
       <AnimatePresence>
         {showSplash && (
           <motion.div
             initial={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.6 }}
-            className="fixed inset-0 z-50 bg-[#050507] flex flex-col items-center justify-center pointer-events-none"
+            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+            className="fixed inset-0 z-[100] bg-[#050507] flex flex-col items-center justify-center pointer-events-none"
           >
             <motion.div
               initial={{ opacity: 0, y: 15 }}
               animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.8 }}
               className="text-center space-y-3"
             >
               <h1 className="text-3xl md:text-4xl font-light tracking-[0.3em] text-zinc-100 font-sans">
@@ -130,6 +124,7 @@ export default function BookshelfPage() {
           >
             {!isOpening && (
               <button
+                type="button"
                 onClick={handleCloseModal}
                 className="absolute top-8 right-8 text-zinc-500 hover:text-zinc-200 transition p-2 z-50 flex items-center gap-1.5 font-mono text-xs cursor-pointer"
               >
@@ -149,8 +144,12 @@ export default function BookshelfPage() {
               {/* 背表紙 */}
               <div className="absolute -left-3 inset-y-1.5 w-3 bg-[#111114] border-l border-zinc-800 rounded-l-md shadow-2xl z-0" />
 
-              {/* 中の1ページ目（開いた後に見えてくる作品面） */}
-              <div className="relative w-full h-full bg-[#0f0f13] rounded-r-xl rounded-l-sm p-6 md:p-8 shadow-[25px_30px_70px_rgba(0,0,0,0.98)] flex flex-col justify-between border border-zinc-800/90 z-10 overflow-hidden">
+              {/* 中の1ページ目：isOpeningがtrueになるまで完全非表示にしてチラ見えを根絶 */}
+              <div
+                className={`relative w-full h-full bg-[#0f0f13] rounded-r-xl rounded-l-sm p-6 md:p-8 shadow-[25px_30px_70px_rgba(0,0,0,0.98)] flex flex-col justify-between border border-zinc-800/90 z-10 overflow-hidden transition-opacity duration-200 ${
+                  isOpening ? 'opacity-100' : 'opacity-0'
+                }`}
+              >
                 <div className="absolute left-0 inset-y-0 w-8 bg-gradient-to-r from-black/80 to-transparent pointer-events-none" />
 
                 <div className="relative flex-1 flex items-center justify-center bg-[#ffffff] rounded-lg p-3 md:p-4 shadow-[0_10px_35px_rgba(0,0,0,0.8)] border border-zinc-200/20">
@@ -181,37 +180,34 @@ export default function BookshelfPage() {
                 </div>
               </div>
 
-              {/* 表紙カバー（タップされるまで完全に中身を隠し、タップ後に1.6秒で左へめくる） */}
+              {/* 表紙カバー：完全不透明の背景色で下層を密封 */}
               <motion.div
                 initial={{ rotateY: 0 }}
-                animate={{ rotateY: isOpening ? -135 : 0 }}
+                animate={{ rotateY: isOpening ? -140 : 0 }}
                 transition={{
                   duration: 1.6,
                   ease: [0.2, 1, 0.25, 1],
                 }}
                 style={{
-                  transformOrigin: '0% 50%',
+                  transformOrigin: 'left center',
                   transformStyle: 'preserve-3d',
-                  backfaceVisibility: 'hidden',
                 }}
-                className={`absolute inset-0 bg-[#121216] border border-zinc-700/80 rounded-r-xl rounded-l-sm p-6 md:p-8 flex flex-col justify-between shadow-[25px_30px_70px_rgba(0,0,0,0.98)] z-30 overflow-hidden transition-all duration-300 ${
-                  !isOpening ? 'group-hover:border-zinc-500' : ''
-                }`}
+                className="absolute inset-0 bg-[#141418] border border-zinc-700 rounded-r-xl rounded-l-sm p-6 md:p-8 flex flex-col justify-between shadow-[25px_30px_70px_rgba(0,0,0,0.98)] z-30 overflow-hidden"
               >
-                {/* 自動でセットされる1枚目の作品のカバーアート */}
+                {/* 1枚目作品のカバーアート */}
                 {selectedZine.firstPost?.media_url && (
-                  <div className="absolute inset-0 z-0 opacity-40">
+                  <div className="absolute inset-0 z-0 opacity-40 pointer-events-none">
                     <img
                       src={selectedZine.firstPost.media_url}
                       alt=""
                       className="w-full h-full object-cover filter grayscale contrast-125"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#121216] via-[#121216]/60 to-transparent" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#141418] via-[#141418]/70 to-transparent" />
                   </div>
                 )}
 
                 <div className="relative z-10 flex justify-between items-start">
-                  <span className="text-[10px] font-mono tracking-widest text-zinc-400 uppercase bg-black/60 px-2 py-0.5 rounded border border-zinc-800">
+                  <span className="text-[10px] font-mono tracking-widest text-zinc-400 uppercase bg-black/80 px-2 py-0.5 rounded border border-zinc-800">
                     {selectedZine.region}
                   </span>
                   {!isOpening && (
@@ -235,14 +231,9 @@ export default function BookshelfPage() {
             </div>
 
             {!isOpening && (
-              <motion.p
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.15 }}
-                className="mt-8 text-xs font-mono text-zinc-500 tracking-wider text-center"
-              >
+              <p className="mt-8 text-xs font-mono text-zinc-500 tracking-wider text-center">
                 表紙をタップして、ページをめくる
-              </motion.p>
+              </p>
             )}
           </motion.div>
         )}
@@ -269,7 +260,6 @@ export default function BookshelfPage() {
           </Link>
         </header>
 
-        {/* 本棚グリッド */}
         <section className="my-12 flex-1">
           <div className="flex items-baseline justify-between mb-8">
             <div className="flex items-center gap-2">
@@ -302,7 +292,6 @@ export default function BookshelfPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 md:gap-10">
               {zines.map((zine, index) => {
                 const postCount = zine.posts?.length || 0;
-                // 自動で1枚目の作品をカバーに設定
                 const coverImage = zine.firstPost?.media_url || null;
 
                 return (
@@ -313,6 +302,7 @@ export default function BookshelfPage() {
                     transition={{ duration: 0.5, delay: index * 0.1 }}
                   >
                     <button
+                      type="button"
                       onClick={() => handleSelectBook(zine)}
                       className="group block relative w-full text-left focus:outline-none cursor-pointer"
                     >
@@ -320,7 +310,6 @@ export default function BookshelfPage() {
                         <div className="absolute left-0 inset-y-0 w-4 bg-gradient-to-r from-black/80 via-black/30 to-transparent pointer-events-none z-20" />
                         <div className="absolute -left-1 inset-y-0 w-1.5 bg-zinc-800 border-r border-zinc-700/50 pointer-events-none z-10" />
 
-                        {/* 自動設定されたカバーアート */}
                         {coverImage ? (
                           <div className="absolute inset-0 z-0 opacity-30 group-hover:opacity-45 transition-opacity duration-500 overflow-hidden">
                             <img
