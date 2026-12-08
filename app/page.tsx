@@ -1,32 +1,37 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { createClient } from '../src/lib/supabase';
 import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
 import { Plus, BookOpen, Star, Loader2, ArrowRight } from 'lucide-react';
 
 export default function BookshelfPage() {
+  const router = useRouter();
   const supabase = createClient();
   const [zines, setZines] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [showSplash, setShowSplash] = useState(true);
 
+  // 本を開く演出中の一時状態
+  const [openingZine, setOpeningZine] = useState<any | null>(null);
+
   useEffect(() => {
-    // スプラッシュ画面を初回1.4秒だけ表示
     const timer = setTimeout(() => {
       setShowSplash(false);
-    }, 1400);
+    }, 1200);
 
     const fetchZines = async () => {
       try {
-        // 各ZINEと、それに紐づく投稿の件数・最初の作品プレビューを取得
         const { data, error } = await supabase
           .from('zines')
           .select(`
             *,
             posts (
               id,
+              title,
+              author_name,
               media_url,
               media_type
             )
@@ -46,6 +51,15 @@ export default function BookshelfPage() {
     fetchZines();
     return () => clearTimeout(timer);
   }, []);
+
+  // 本をクリックした時の開本演出シーケンス
+  const handleOpenBook = (zine: any) => {
+    setOpeningZine(zine);
+    // 表紙が完全に開ききったタイミングでページ遷移
+    setTimeout(() => {
+      router.push(`/zine/${zine.id}`);
+    }, 750);
+  };
 
   return (
     <main className="min-h-screen bg-[#060608] text-zinc-100 selection:bg-zinc-800 relative overflow-x-hidden">
@@ -75,7 +89,99 @@ export default function BookshelfPage() {
         )}
       </AnimatePresence>
 
-      {/* 2. メイン本棚画面 */}
+      {/* 2. 本を開くインタラクション・オーバーレイ（開本シネマティック） */}
+      <AnimatePresence>
+        {openingZine && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-40 bg-[#060608]/90 backdrop-blur-md flex items-center justify-center [perspective:2400px] pointer-events-none"
+          >
+            <motion.div
+              initial={{ scale: 0.85, y: 30 }}
+              animate={{ scale: 1, y: 0 }}
+              transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+              className="relative w-full max-w-xl aspect-[3/4] max-h-[72vh] flex items-center justify-center"
+            >
+              {/* 本の背表紙・束 */}
+              <div className="absolute -left-3 inset-y-1.5 w-3 bg-[#111114] border-l border-zinc-800 rounded-l-md shadow-2xl z-0" />
+
+              {/* 開かれた後の1ページ目（内側：白枠と最初の作品） */}
+              <div className="relative w-full h-full bg-[#0f0f13] rounded-r-xl rounded-l-sm p-6 md:p-8 shadow-[25px_30px_70px_rgba(0,0,0,0.98)] flex flex-col justify-between border border-zinc-800/90 z-10 overflow-hidden">
+                <div className="absolute left-0 inset-y-0 w-8 bg-gradient-to-r from-black/80 to-transparent pointer-events-none" />
+
+                {/* 白いマット枠 */}
+                <div className="relative flex-1 flex items-center justify-center bg-[#ffffff] rounded-lg p-3 md:p-4 shadow-[0_10px_35px_rgba(0,0,0,0.8)] border border-zinc-200/20">
+                  {openingZine.posts?.[0]?.media_type === 'image' && (
+                    <div className="relative flex items-center justify-center max-h-full max-w-full">
+                      <img
+                        src={openingZine.posts[0].media_url}
+                        alt=""
+                        className="max-h-full max-w-full object-contain rounded-[2px] shadow-[0_2px_12px_rgba(0,0,0,0.06)]"
+                      />
+                      <div className="absolute inset-0 ring-1 ring-black/[0.04]" />
+                    </div>
+                  )}
+                </div>
+
+                <div className="mt-5 pt-4 border-t border-zinc-800/80 flex justify-between items-end">
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest block">
+                      NO. 01
+                    </span>
+                    <h3 className="text-base font-semibold text-zinc-100 truncate">
+                      {openingZine.posts?.[0]?.title || openingZine.title}
+                    </h3>
+                  </div>
+                  <span className="text-xs font-semibold text-zinc-300 font-mono">
+                    {openingZine.posts?.[0]?.author_name || 'ANONYMOUS'}
+                  </span>
+                </div>
+              </div>
+
+              {/* 表紙カバー（左の背表紙を支点にペラリと開くアニメーション） */}
+              <motion.div
+                initial={{ rotateY: 0 }}
+                animate={{ rotateY: -115 }}
+                transition={{ duration: 0.75, ease: [0.25, 1, 0.5, 1] }}
+                style={{
+                  transformOrigin: 'left center',
+                  transformStyle: 'preserve-3d',
+                  backfaceVisibility: 'hidden',
+                }}
+                className="absolute inset-0 bg-[#121216] border border-zinc-700 rounded-r-xl rounded-l-sm p-5 flex flex-col justify-between shadow-[20px_25px_60px_rgba(0,0,0,0.95)] z-20 overflow-hidden"
+              >
+                {/* カバーのアート */}
+                {openingZine.posts?.[0]?.media_url && (
+                  <div className="absolute inset-0 z-0 opacity-40">
+                    <img
+                      src={openingZine.posts[0].media_url}
+                      alt=""
+                      className="w-full h-full object-cover filter grayscale contrast-125"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#121216] via-[#121216]/60 to-transparent" />
+                  </div>
+                )}
+                <div className="relative z-10 flex justify-between">
+                  <span className="text-[10px] font-mono tracking-widest text-zinc-400 uppercase bg-black/60 px-2 py-0.5 rounded border border-zinc-800">
+                    {openingZine.region}
+                  </span>
+                </div>
+                <div className="relative z-10 space-y-2 pt-6">
+                  <div className="text-[10px] font-mono tracking-widest text-amber-400/90 flex items-center gap-1">
+                    <Star size={10} className="fill-amber-400" />
+                    <span>WEEK {openingZine.issue_week.toString().padStart(2, '0')} / {openingZine.issue_year}</span>
+                  </div>
+                  <h3 className="text-lg font-medium text-zinc-100">{openingZine.title}</h3>
+                </div>
+              </motion.div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* 3. メイン本棚画面 */}
       <div className="max-w-6xl w-full mx-auto px-6 py-8 md:py-12 flex flex-col min-h-screen justify-between">
         {/* ヘッダー */}
         <header className="flex justify-between items-center pb-8 border-b border-zinc-900/80">
@@ -141,17 +247,17 @@ export default function BookshelfPage() {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.5, delay: index * 0.1 }}
                   >
-                    <Link
-                      href={`/zine/${zine.id}`}
-                      className="group block relative focus:outline-none"
+                    <button
+                      onClick={() => handleOpenBook(zine)}
+                      className="group block relative w-full text-left focus:outline-none cursor-pointer"
                     >
-                      {/* マガジンカバー（立体ブックデザイン） */}
+                      {/* マガジンカバー */}
                       <div className="relative aspect-[3/4] w-full rounded-r-xl rounded-l-sm bg-[#121216] border border-zinc-800/80 p-5 flex flex-col justify-between overflow-hidden shadow-[12px_18px_40px_rgba(0,0,0,0.85)] transition-all duration-300 ease-out group-hover:-translate-y-2 group-hover:shadow-[18px_26px_50px_rgba(0,0,0,0.95)] group-hover:border-zinc-700">
-                        {/* 背表紙（綴じ目）の陰影 */}
+                        {/* 背表紙の陰影 */}
                         <div className="absolute left-0 inset-y-0 w-4 bg-gradient-to-r from-black/80 via-black/30 to-transparent pointer-events-none z-20" />
                         <div className="absolute -left-1 inset-y-0 w-1.5 bg-zinc-800 border-r border-zinc-700/50 pointer-events-none z-10" />
 
-                        {/* カバーアート（最初の作品がうっすら表紙を飾る仕様） */}
+                        {/* カバーアート */}
                         {coverImage ? (
                           <div className="absolute inset-0 z-0 opacity-30 group-hover:opacity-45 transition-opacity duration-500 overflow-hidden">
                             <img
@@ -171,11 +277,11 @@ export default function BookshelfPage() {
                             {zine.region}
                           </span>
                           <span className="text-[10px] font-mono text-zinc-500 group-hover:text-zinc-300 transition flex items-center gap-1">
-                            READ <ArrowRight size={11} className="group-hover:translate-x-0.5 transition-transform" />
+                            OPEN <ArrowRight size={11} className="group-hover:translate-x-0.5 transition-transform" />
                           </span>
                         </div>
 
-                        {/* 表紙フッター（号数とタイトル） */}
+                        {/* 表紙フッター */}
                         <div className="relative z-10 space-y-2 pt-6">
                           <div className="text-[10px] font-mono tracking-widest text-amber-400/90 flex items-center gap-1">
                             <Star size={10} className="fill-amber-400" />
@@ -190,7 +296,7 @@ export default function BookshelfPage() {
                           </div>
                         </div>
                       </div>
-                    </Link>
+                    </button>
                   </motion.div>
                 );
               })}
