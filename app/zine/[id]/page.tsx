@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState, useRef } from 'react';
 import { useParams } from 'next/navigation';
 import { createClient } from '../../../src/lib/supabase';
 import { motion, AnimatePresence, type Variants, type PanInfo } from 'framer-motion';
-import { ChevronLeft, ChevronRight, Plus, Loader2, Maximize2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Loader2, Maximize2, Heart } from 'lucide-react';
 import Link from 'next/link';
 
 function ZineViewerContent() {
@@ -20,7 +20,8 @@ function ZineViewerContent() {
   // いいね管理
   const [clientId, setClientId] = useState<string>('');
   const [likedPosts, setLikedPosts] = useState<{ [postId: string]: boolean }>({});
-  const [isBouncing, setIsBouncing] = useState(false);
+  const [isBreathing, setIsBreathing] = useState(false);
+  const [showHeartGlow, setShowHeartGlow] = useState(false);
   const lastTapRef = useRef<number>(0);
 
   useEffect(() => {
@@ -78,7 +79,7 @@ function ZineViewerContent() {
   const currentPost = posts[currentIndex];
   const isLiked = currentPost ? !!likedPosts[currentPost.id] : false;
 
-  // いいねトグル & ポップアップ拡大バウンス発火
+  // いいねトグル & 呼吸バウンス・ハート発火
   const toggleLike = async () => {
     if (!currentPost || !clientId) return;
     const postId = currentPost.id;
@@ -86,9 +87,15 @@ function ZineViewerContent() {
 
     setLikedPosts((prev) => ({ ...prev, [postId]: nextState }));
 
-    // 15%拡大バウンスアニメーションのトリガー
-    setIsBouncing(true);
-    setTimeout(() => setIsBouncing(false), 450);
+    // 呼吸バウンス（吸って吐くリズム）を発火
+    setIsBreathing(true);
+    setTimeout(() => setIsBreathing(false), 700);
+
+    // いいねした時だけ、一瞬のハート光彩をフェードイン・アウト
+    if (nextState) {
+      setShowHeartGlow(true);
+      setTimeout(() => setShowHeartGlow(false), 650);
+    }
 
     try {
       if (nextState) {
@@ -236,12 +243,29 @@ function ZineViewerContent() {
                 {/* 綴じ目の影 */}
                 <div className="absolute left-0 inset-y-0 w-8 bg-gradient-to-r from-black/80 via-black/30 to-transparent pointer-events-none z-10" />
 
-                {/* 白いマット枠 & 作品（ダブルタップで15%バウンス拡大） */}
+                {/* 白いマット枠 & 作品（吸う・溜め・吐く 呼吸アニメーション） */}
                 <motion.div
                   onClick={handleArtClick}
-                  animate={isBouncing ? { scale: 1.14, z: 40 } : { scale: 1, z: 0 }}
-                  transition={{ type: 'spring', stiffness: 350, damping: 18 }}
-                  className="relative flex-1 flex items-center justify-center bg-[#ffffff] rounded-lg overflow-hidden p-3 md:p-4 shadow-[0_10px_35px_rgba(0,0,0,0.8)] border border-zinc-200/20 group z-0 cursor-pointer"
+                  animate={
+                    isBreathing
+                      ? {
+                          scale: [1, 1.14, 1.11, 1], // 吸う(1.14) -> わずかな間(1.11) -> 吐く(1)
+                          z: [0, 50, 40, 0],
+                          boxShadow: [
+                            '0 10px 35px rgba(0,0,0,0.8)',
+                            '0 25px 60px rgba(0,0,0,0.95)',
+                            '0 20px 50px rgba(0,0,0,0.9)',
+                            '0 10px 35px rgba(0,0,0,0.8)',
+                          ],
+                        }
+                      : { scale: 1, z: 0, boxShadow: '0 10px 35px rgba(0,0,0,0.8)' }
+                  }
+                  transition={{
+                    duration: 0.65,
+                    times: [0, 0.35, 0.55, 1],
+                    ease: ['easeOut', 'easeInOut', 'easeInOut'],
+                  }}
+                  className="relative flex-1 flex items-center justify-center bg-[#ffffff] rounded-lg overflow-hidden p-3 md:p-4 border border-zinc-200/20 group z-0 cursor-pointer"
                 >
                   <div className="relative w-full h-full flex items-center justify-center overflow-hidden rounded bg-[#ffffff]">
                     {currentPost.media_type === 'image' && (
@@ -281,6 +305,23 @@ function ZineViewerContent() {
                     )}
                   </div>
 
+                  {/* 一瞬だけ浮かび上がって消えるハートの残像光彩 */}
+                  <AnimatePresence>
+                    {showHeartGlow && (
+                      <motion.div
+                        initial={{ opacity: 0, scale: 0.6 }}
+                        animate={{ opacity: 0.85, scale: 1.25 }}
+                        exit={{ opacity: 0, scale: 1.6 }}
+                        transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+                        className="absolute inset-0 flex items-center justify-center pointer-events-none z-30"
+                      >
+                        <div className="p-4 rounded-full bg-black/40 backdrop-blur-md shadow-2xl border border-white/20 flex items-center justify-center">
+                          <Heart className="w-10 h-10 text-rose-500 fill-rose-500 drop-shadow-[0_0_16px_rgba(244,63,94,0.8)]" />
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+
                   <a
                     href={currentPost.media_url}
                     target="_blank"
@@ -291,7 +332,7 @@ function ZineViewerContent() {
                   </a>
                 </motion.div>
 
-                {/* 奥付・タイポグラフィ（右下のハートボタンを削除） */}
+                {/* 奥付・タイポグラフィ */}
                 <div className="mt-5 pt-4 border-t border-zinc-800/80 flex justify-between items-end gap-4 z-10">
                   <div className="space-y-1 max-w-[70%]">
                     <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest block">
