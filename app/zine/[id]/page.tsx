@@ -1,14 +1,14 @@
 'use client';
 
 import { Suspense, useEffect, useState, useRef } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { createClient } from '../../../src/lib/supabase';
 import { motion, AnimatePresence, type Variants, type PanInfo } from 'framer-motion';
-import { ChevronLeft, ChevronRight, Plus, Loader2, Maximize2, Sparkles, Star } from 'lucide-react';
-import Link from 'next/link';
+import { ChevronLeft, ChevronRight, Plus, Loader2, Maximize2, Star } from 'lucide-react';
 
 function ZineViewerContent() {
   const { id } = useParams();
+  const router = useRouter();
   const supabase = createClient();
 
   const [zine, setZine] = useState<any>(null);
@@ -17,7 +17,7 @@ function ZineViewerContent() {
   const [direction, setDirection] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  // スター（いいね）管理
+  // スター管理
   const [clientId, setClientId] = useState<string>('');
   const [likedPosts, setLikedPosts] = useState<{ [postId: string]: boolean }>({});
   const [isBreathing, setIsBreathing] = useState(false);
@@ -79,7 +79,6 @@ function ZineViewerContent() {
   const currentPost = posts[currentIndex];
   const isLiked = currentPost ? !!likedPosts[currentPost.id] : false;
 
-  // 呼吸のリズムでトグルする
   const toggleLike = async () => {
     if (!currentPost || !clientId) return;
     const postId = currentPost.id;
@@ -87,7 +86,6 @@ function ZineViewerContent() {
 
     setLikedPosts((prev) => ({ ...prev, [postId]: nextState }));
 
-    // 吸う・溜める・吐き出すの呼吸シーケンス (合計約 900ms)
     setIsBreathing(true);
     if (nextState) {
       setShowStarAnim(true);
@@ -141,6 +139,7 @@ function ZineViewerContent() {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'ArrowRight') nextSlide();
       if (e.key === 'ArrowLeft') prevSlide();
+      if (e.key === 'Escape') router.push('/');
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
@@ -184,31 +183,35 @@ function ZineViewerContent() {
   };
 
   return (
-    <main className="min-h-screen bg-[#050507] text-zinc-100 flex flex-col justify-between p-4 md:p-6 select-none overflow-hidden">
-      {/* 上部ヘッダー */}
-      <header className="flex justify-between items-center max-w-5xl w-full mx-auto pb-4 border-b border-zinc-900/90 z-20">
-        <Link
-          href="/"
-          className="text-xs font-mono tracking-widest text-zinc-500 hover:text-zinc-200 transition"
+    <main className="min-h-screen bg-[#050507] text-zinc-100 flex flex-col justify-between p-4 md:p-6 select-none overflow-hidden relative">
+      {/* 上部ヘッダー（最前面 z-50） */}
+      <header className="flex justify-between items-center max-w-5xl w-full mx-auto pb-4 border-b border-zinc-900/90 relative z-50">
+        <button
+          type="button"
+          onClick={() => router.push('/')}
+          className="text-xs font-mono tracking-widest text-zinc-400 hover:text-white transition cursor-pointer flex items-center gap-1.5 py-1 px-2 rounded hover:bg-zinc-900/80"
         >
           ← SHELF
-        </Link>
-        <div className="text-center font-mono">
+        </button>
+
+        <div className="text-center font-mono pointer-events-none">
           <div className="text-xs uppercase tracking-widest text-zinc-300 font-semibold">{zine?.title}</div>
           <div className="text-[10px] text-zinc-600 tracking-wider">
             PAGE {posts.length > 0 ? currentIndex + 1 : 0} / {posts.length}
           </div>
         </div>
-        <Link
-          href="/submit"
-          className="inline-flex items-center gap-1 text-xs px-3 py-1.5 bg-zinc-100 text-zinc-900 rounded font-medium hover:bg-white transition"
+
+        <button
+          type="button"
+          onClick={() => router.push('/submit')}
+          className="inline-flex items-center gap-1 text-xs px-3 py-1.5 bg-zinc-100 text-zinc-900 rounded font-medium hover:bg-white transition cursor-pointer"
         >
           <Plus size={13} /> 寄稿する
-        </Link>
+        </button>
       </header>
 
       {/* 本の立体ステージ */}
-      <div className="flex-1 flex items-center justify-center relative w-full max-w-3xl mx-auto py-6 [perspective:2200px]">
+      <div className="flex-1 flex items-center justify-center relative w-full max-w-3xl mx-auto py-6 [perspective:2200px] z-10">
         <div className="absolute inset-x-8 bottom-4 h-14 bg-black/95 blur-2xl rounded-[100%] pointer-events-none" />
 
         {posts.length === 0 ? (
@@ -237,16 +240,15 @@ function ZineViewerContent() {
                   backfaceVisibility: 'hidden',
                 }}
               >
-                {/* 綴じ目の影 */}
                 <div className="absolute left-0 inset-y-0 w-8 bg-gradient-to-r from-black/80 via-black/30 to-transparent pointer-events-none z-10" />
 
-                {/* 白いマット枠 & 作品（息を吸って・止めて・吐き出す呼吸アニメーション） */}
+                {/* 白枠マット台紙 & 作品 */}
                 <motion.div
                   onClick={handleArtClick}
                   animate={
                     isBreathing
                       ? {
-                          scale: [1, 1.14, 1.14, 1], // 吸う(1.14) -> 一拍キープ -> 吐き出して戻る(1)
+                          scale: [1, 1.14, 1.14, 1],
                           z: [0, 48, 48, 0],
                           boxShadow: [
                             '0 10px 35px rgba(0,0,0,0.8)',
@@ -259,7 +261,7 @@ function ZineViewerContent() {
                   }
                   transition={{
                     duration: 0.9,
-                    times: [0, 0.35, 0.55, 1], // 吸う35% -> 静止20% -> 吐く45%
+                    times: [0, 0.35, 0.55, 1],
                     ease: ['easeOut', 'linear', 'easeInOut'],
                   }}
                   className="relative flex-1 flex items-center justify-center bg-[#ffffff] rounded-lg overflow-hidden p-3 md:p-4 border border-zinc-200/20 group z-0 cursor-pointer"
@@ -302,7 +304,6 @@ function ZineViewerContent() {
                     )}
                   </div>
 
-                  {/* 静かに湧き出る「星（Star）」のエフェクト */}
                   <AnimatePresence>
                     {showStarAnim && (
                       <motion.div
@@ -313,7 +314,6 @@ function ZineViewerContent() {
                         className="absolute inset-0 flex items-center justify-center pointer-events-none z-30"
                       >
                         <div className="relative flex items-center justify-center">
-                          {/* 背面の微細な星の光彩 */}
                           <div className="absolute w-28 h-28 bg-amber-200/30 rounded-full blur-xl" />
                           <Star className="w-16 h-16 text-amber-300 fill-amber-300 drop-shadow-[0_4px_16px_rgba(251,191,36,0.6)]" />
                         </div>
@@ -331,7 +331,7 @@ function ZineViewerContent() {
                   </a>
                 </motion.div>
 
-                {/* 奥付・タイポグラフィ（星が灯ったサインを極小ドット/アイコンでそっと通知） */}
+                {/* 奥付・タイポグラフィ */}
                 <div className="mt-5 pt-4 border-t border-zinc-800/80 flex justify-between items-end gap-4 z-10">
                   <div className="space-y-1 max-w-[70%]">
                     <div className="flex items-center gap-2">
@@ -369,13 +369,14 @@ function ZineViewerContent() {
         )}
       </div>
 
-      {/* ナビゲーションフッター */}
-      <footer className="flex flex-col items-center gap-2 max-w-xs w-full mx-auto pt-2 z-20 font-mono text-xs">
+      {/* ナビゲーションフッター（z-50） */}
+      <footer className="flex flex-col items-center gap-2 max-w-xs w-full mx-auto pt-2 relative z-50 font-mono text-xs">
         <div className="flex justify-between items-center w-full">
           <button
+            type="button"
             onClick={prevSlide}
             disabled={currentIndex === 0}
-            className="px-4 py-2 rounded-lg bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 hover:border-zinc-700 disabled:opacity-20 transition flex items-center gap-1.5 text-zinc-300"
+            className="px-4 py-2 rounded-lg bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 hover:border-zinc-700 disabled:opacity-20 transition flex items-center gap-1.5 text-zinc-300 cursor-pointer"
           >
             <ChevronLeft size={15} /> PREV
           </button>
@@ -385,9 +386,10 @@ function ZineViewerContent() {
           </span>
 
           <button
+            type="button"
             onClick={nextSlide}
             disabled={currentIndex >= posts.length - 1}
-            className="px-4 py-2 rounded-lg bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 hover:border-zinc-700 disabled:opacity-20 transition flex items-center gap-1.5 text-zinc-300"
+            className="px-4 py-2 rounded-lg bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 hover:border-zinc-700 disabled:opacity-20 transition flex items-center gap-1.5 text-zinc-300 cursor-pointer"
           >
             NEXT <ChevronRight size={15} />
           </button>
