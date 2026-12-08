@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '../src/lib/supabase';
 import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
-import { Plus, BookOpen, Star, Loader2, ArrowRight, X } from 'lucide-react';
+import { Plus, BookOpen, Star, Loader2, ArrowRight, ArrowLeft } from 'lucide-react';
 
 export default function BookshelfPage() {
   const router = useRouter();
@@ -13,10 +13,10 @@ export default function BookshelfPage() {
   const [zines, setZines] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // セッションストレージで「初訪問時だけ」スプラッシュを出す（SHELFから戻った時は出さない）
+  // 初回のみスプラッシュ表示
   const [showSplash, setShowSplash] = useState(false);
 
-  // 本を机の中央に持ってきた状態
+  // 中央フォーカス・開本状態管理
   const [selectedZine, setSelectedZine] = useState<any | null>(null);
   const [isOpening, setIsOpening] = useState(false);
 
@@ -26,7 +26,7 @@ export default function BookshelfPage() {
       if (!hasSeen) {
         setShowSplash(true);
         sessionStorage.setItem('myne_splash_seen', 'true');
-        const timer = setTimeout(() => setShowSplash(false), 1300);
+        const timer = setTimeout(() => setShowSplash(false), 1200);
         return () => clearTimeout(timer);
       }
     }
@@ -43,6 +43,7 @@ export default function BookshelfPage() {
 
         if (zineError) throw zineError;
 
+        // 各ZINEの1枚目作品を表紙にバインド
         const fullZines = await Promise.all(
           (zineList || []).map(async (zine) => {
             const { data: posts } = await supabase
@@ -70,19 +71,21 @@ export default function BookshelfPage() {
     fetchZines();
   }, []);
 
+  // 1. 本棚から選んで画面中央に持ってくる（静止）
   const handleSelectBook = (zine: any) => {
     setSelectedZine(zine);
     setIsOpening(false);
+    router.prefetch(`/zine/${zine.id}`);
   };
 
+  // 2. 表紙タップ：周辺情報を瞬時に全消去し、1.6秒かけて本が開く動作のみに集中
   const handleStartOpening = () => {
     if (isOpening || !selectedZine) return;
     setIsOpening(true);
 
-    // 1.6秒かけて表紙が開ききったところでページ遷移
     setTimeout(() => {
       router.push(`/zine/${selectedZine.id}`);
-    }, 1550);
+    }, 1500);
   };
 
   const handleCloseModal = () => {
@@ -98,13 +101,12 @@ export default function BookshelfPage() {
           <motion.div
             initial={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.6 }}
             className="fixed inset-0 z-[100] bg-[#050507] flex flex-col items-center justify-center pointer-events-none"
           >
             <motion.div
               initial={{ opacity: 0, y: 15 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.8 }}
               className="text-center space-y-3"
             >
               <h1 className="text-3xl md:text-4xl font-light tracking-[0.3em] text-zinc-100 font-sans">
@@ -118,7 +120,7 @@ export default function BookshelfPage() {
         )}
       </AnimatePresence>
 
-      {/* 2. 中央フォーカス ＆ タップ開本モーダル */}
+      {/* 2. 中央フォーカス ＆ タップ開本ステージ */}
       <AnimatePresence>
         {selectedZine && (
           <motion.div
@@ -126,98 +128,92 @@ export default function BookshelfPage() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.3 }}
-            onClick={handleCloseModal}
-            className="fixed inset-0 z-40 bg-[#050507]/95 backdrop-blur-md flex flex-col items-center justify-center [perspective:2600px] p-6 cursor-default"
+            className="fixed inset-0 z-40 bg-[#050507] flex flex-col items-center justify-center [perspective:2600px] p-6 cursor-default"
           >
-            {!isOpening && (
-              <button
-                type="button"
-                onClick={handleCloseModal}
-                className="absolute top-8 right-8 text-zinc-500 hover:text-zinc-200 transition p-2 z-50 flex items-center gap-1.5 font-mono text-xs cursor-pointer"
-              >
-                <X size={16} /> CLOSE
-              </button>
-            )}
+            {/* 開本開始前のみ「SHELF」戻るボタンを表示（タップした瞬間、一切のノイズを消す） */}
+            <AnimatePresence>
+              {!isOpening && (
+                <motion.button
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, transition: { duration: 0.15 } }}
+                  type="button"
+                  onClick={handleCloseModal}
+                  className="absolute top-6 left-6 text-xs font-mono tracking-widest text-zinc-400 hover:text-white transition py-2 px-3 rounded-lg bg-zinc-900/90 border border-zinc-800 hover:bg-zinc-800 z-[100] flex items-center gap-2 cursor-pointer shadow-lg"
+                >
+                  <ArrowLeft size={14} /> SHELF
+                </motion.button>
+              )}
+            </AnimatePresence>
 
+            {/* 本の立体ユニット */}
             <div
-              onClick={(e) => {
-                e.stopPropagation();
-                handleStartOpening();
-              }}
-              className="relative w-full max-w-xl aspect-[3/4] max-h-[70vh] flex items-center justify-center cursor-pointer select-none group"
+              onClick={handleStartOpening}
+              className="relative w-full max-w-xl aspect-[3/4] max-h-[70vh] flex items-center justify-center cursor-pointer select-none"
             >
-              <div className="absolute inset-x-4 -bottom-6 h-12 bg-black/95 blur-2xl rounded-[100%] pointer-events-none" />
+              <div className="absolute inset-x-4 -bottom-6 h-14 bg-black/95 blur-2xl rounded-[100%] pointer-events-none" />
 
-              {/* 背表紙 */}
+              {/* 本の背表紙・紙の束 */}
               <div className="absolute -left-3 inset-y-1.5 w-3 bg-[#111114] border-l border-zinc-800 rounded-l-md shadow-2xl z-0" />
+              <div className="absolute -left-1 inset-y-0.5 w-1.5 bg-[#18181c] z-0" />
 
-              {/* 中の1ページ目（isOpeningがtrueになるまでDOM描画せず、白紙・完全暗黒にしてチラ見えを完全に防ぐ） */}
-              <div className="relative w-full h-full bg-[#0f0f13] rounded-r-xl rounded-l-sm p-6 md:p-8 shadow-[25px_30px_70px_rgba(0,0,0,0.98)] flex flex-col justify-between border border-zinc-800/90 z-10 overflow-hidden">
-                <div className="absolute left-0 inset-y-0 w-8 bg-gradient-to-r from-black/80 to-transparent pointer-events-none" />
-
-                {isOpening ? (
-                  <>
-                    <div className="relative flex-1 flex items-center justify-center bg-[#ffffff] rounded-lg p-3 md:p-4 shadow-[0_10px_35px_rgba(0,0,0,0.8)] border border-zinc-200/20">
-                      {selectedZine.firstPost?.media_url && selectedZine.firstPost?.media_type === 'image' && (
-                        <div className="relative flex items-center justify-center max-h-full max-w-full">
-                          <img
-                            src={selectedZine.firstPost.media_url}
-                            alt=""
-                            className="max-h-full max-w-full object-contain rounded-[2px] shadow-[0_2px_12px_rgba(0,0,0,0.06)]"
-                          />
-                          <div className="absolute inset-0 ring-1 ring-black/[0.04]" />
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="mt-5 pt-4 border-t border-zinc-800/80 flex justify-between items-end">
-                      <div className="space-y-1">
-                        <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest block">
-                          NO. 01
-                        </span>
-                        <h3 className="text-base font-semibold text-zinc-100 truncate">
-                          {selectedZine.firstPost?.title || selectedZine.title}
-                        </h3>
-                      </div>
-                      <span className="text-xs font-semibold text-zinc-300 font-mono">
-                        {selectedZine.firstPost?.author_name || 'ANONYMOUS'}
-                      </span>
-                    </div>
-                  </>
-                ) : (
-                  /* 開く前はマットな無地の黒装丁（中身の透けを100%防止） */
-                  <div className="w-full h-full bg-[#0f0f13]" />
-                )}
+              {/* 背後の見返し紙面（作品や白枠を一切置かず、完全な漆黒・無地の紙束に固定してチラ見えを完全遮断） */}
+              <div className="relative w-full h-full bg-[#0c0c0f] rounded-r-xl rounded-l-sm p-6 md:p-8 shadow-[25px_30px_70px_rgba(0,0,0,0.98)] border border-zinc-800/80 z-10 overflow-hidden">
+                {/* 綴じ目の深い陰影 */}
+                <div className="absolute left-0 inset-y-0 w-12 bg-gradient-to-r from-black via-black/40 to-transparent pointer-events-none" />
+                <div className="absolute inset-0 bg-gradient-to-br from-transparent to-black/40 pointer-events-none" />
               </div>
 
-              {/* 表紙カバー：一切透過させない漆黒のソリッド装丁（bg-[#131317]） */}
+              {/* 表紙カバー（タップされると1.6秒かけて左へゆっくりめくれる） */}
               <motion.div
                 initial={{ rotateY: 0 }}
                 animate={{ rotateY: isOpening ? -140 : 0 }}
                 transition={{
                   duration: 1.6,
-                  ease: [0.2, 1, 0.25, 1],
+                  ease: [0.18, 1, 0.22, 1], // 手でゆっくり開く贅沢な減速曲線
                 }}
                 style={{
                   transformOrigin: 'left center',
                   transformStyle: 'preserve-3d',
                 }}
-                className="absolute inset-0 bg-[#131317] border border-zinc-700/80 rounded-r-xl rounded-l-sm p-6 md:p-8 flex flex-col justify-between shadow-[25px_30px_70px_rgba(0,0,0,0.98)] z-30 overflow-hidden"
+                className="absolute inset-0 bg-[#121216] border border-zinc-700/80 rounded-r-xl rounded-l-sm p-6 md:p-8 flex flex-col justify-between shadow-[25px_30px_70px_rgba(0,0,0,0.98)] z-30 overflow-hidden"
               >
-                {/* 表紙の質感グラデーション（透過させず黒の上に直接ブレンド） */}
-                <div className="absolute inset-0 bg-gradient-to-tr from-black via-[#131317] to-zinc-900/40 pointer-events-none" />
+                {/* 表紙アート（第1作品のモノクロアート） */}
+                {selectedZine.firstPost?.media_url ? (
+                  <div className="absolute inset-0 z-0 opacity-35 overflow-hidden pointer-events-none">
+                    <img
+                      src={selectedZine.firstPost.media_url}
+                      alt=""
+                      className="w-full h-full object-cover filter grayscale contrast-125"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#121216] via-[#121216]/60 to-transparent" />
+                  </div>
+                ) : (
+                  <div className="absolute inset-0 bg-gradient-to-br from-zinc-900/60 to-black/80 z-0" />
+                )}
 
+                {/* めくった裏側の無地黒装丁（鏡文字を防止する遮光内張り） */}
+                <div
+                  className="absolute inset-0 bg-[#0d0d10] border-r border-zinc-800 pointer-events-none"
+                  style={{
+                    transform: 'rotateY(180deg)',
+                    backfaceVisibility: 'hidden',
+                  }}
+                />
+
+                {/* 表紙ヘッダー */}
                 <div className="relative z-10 flex justify-between items-start">
-                  <span className="text-[10px] font-mono tracking-widest text-zinc-400 uppercase bg-black px-2.5 py-1 rounded border border-zinc-800">
+                  <span className="text-[10px] font-mono tracking-widest text-zinc-400 uppercase bg-black/70 px-2.5 py-1 rounded border border-zinc-800">
                     {selectedZine.region}
                   </span>
                   {!isOpening && (
-                    <span className="text-[10px] font-mono text-zinc-300 animate-pulse bg-zinc-900 px-3 py-1 rounded-full border border-zinc-700">
+                    <span className="text-[10px] font-mono text-zinc-300 animate-pulse bg-zinc-900/90 px-3 py-1 rounded-full border border-zinc-700">
                       TAP TO OPEN →
                     </span>
                   )}
                 </div>
 
+                {/* 表紙フッター */}
                 <div className="relative z-10 space-y-2 pt-6">
                   <div className="text-[10px] font-mono tracking-widest text-amber-400 flex items-center gap-1">
                     <Star size={10} className="fill-amber-400" />
@@ -231,11 +227,19 @@ export default function BookshelfPage() {
               </motion.div>
             </div>
 
-            {!isOpening && (
-              <p className="mt-8 text-xs font-mono text-zinc-500 tracking-wider text-center">
-                表紙をタップして、ページをめくる
-              </p>
-            )}
+            {/* 静止時の下部ガイダンス（開本が始まったら即座に消去） */}
+            <AnimatePresence>
+              {!isOpening && (
+                <motion.p
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0, transition: { duration: 0.15 } }}
+                  className="mt-8 text-xs font-mono text-zinc-500 tracking-wider text-center"
+                >
+                  表紙をタップして、ページをめくる
+                </motion.p>
+              )}
+            </AnimatePresence>
           </motion.div>
         )}
       </AnimatePresence>
@@ -312,7 +316,7 @@ export default function BookshelfPage() {
                         <div className="absolute -left-1 inset-y-0 w-1.5 bg-zinc-800 border-r border-zinc-700/50 pointer-events-none z-10" />
 
                         {coverImage ? (
-                          <div className="absolute inset-0 z-0 opacity-20 group-hover:opacity-35 transition-opacity duration-500 overflow-hidden">
+                          <div className="absolute inset-0 z-0 opacity-35 group-hover:opacity-45 transition-opacity duration-500 overflow-hidden">
                             <img
                               src={coverImage}
                               alt=""
