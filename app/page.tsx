@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '../src/lib/supabase';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -16,11 +16,15 @@ export default function BookshelfPage() {
   // 初回のみスプラッシュ表示
   const [showSplash, setShowSplash] = useState(false);
 
-  // 中央フォーカス・開本状態管理
+  // 本の選択・開本ステート
   const [selectedZine, setSelectedZine] = useState<any | null>(null);
   const [isOpening, setIsOpening] = useState(false);
 
+  // 本棚画面が表示・復帰したときは必ず状態をクリアして本棚を表示
   useEffect(() => {
+    setSelectedZine(null);
+    setIsOpening(false);
+
     if (typeof window !== 'undefined') {
       const hasSeen = sessionStorage.getItem('myne_splash_seen');
       if (!hasSeen) {
@@ -43,7 +47,6 @@ export default function BookshelfPage() {
 
         if (zineError) throw zineError;
 
-        // 各ZINEの1枚目作品を表紙にバインド
         const fullZines = await Promise.all(
           (zineList || []).map(async (zine) => {
             const { data: posts } = await supabase
@@ -71,31 +74,39 @@ export default function BookshelfPage() {
     fetchZines();
   }, []);
 
-  // 1. 本棚から選んで画面中央に持ってくる（静止）
+  // 本棚から選んで机の中央に持ってくる
   const handleSelectBook = (zine: any) => {
     setSelectedZine(zine);
     setIsOpening(false);
     router.prefetch(`/zine/${zine.id}`);
   };
 
-  // 2. 表紙タップ：周辺情報を瞬時に全消去し、1.6秒かけて本が開く動作のみに集中
+  // 表紙タップで1.6秒かけて開本し、遷移後に状態をクリーンアップ
   const handleStartOpening = () => {
     if (isOpening || !selectedZine) return;
     setIsOpening(true);
 
+    const targetId = selectedZine.id;
+
     setTimeout(() => {
-      router.push(`/zine/${selectedZine.id}`);
+      router.push(`/zine/${targetId}`);
+      // 遷移完了後にステートを初期状態に戻す（戻った時に固まらないようにする）
+      setTimeout(() => {
+        setIsOpening(false);
+        setSelectedZine(null);
+      }, 400);
     }, 1500);
   };
 
-  const handleCloseModal = () => {
-    if (isOpening) return;
+  // 本棚に戻す
+  const handleCloseModal = useCallback(() => {
+    setIsOpening(false);
     setSelectedZine(null);
-  };
+  }, []);
 
   return (
     <main className="min-h-screen bg-[#060608] text-zinc-100 selection:bg-zinc-800 relative overflow-x-hidden">
-      {/* 1. ミニマル・スプラッシュ画面 */}
+      {/* 1. スプラッシュ */}
       <AnimatePresence>
         {showSplash && (
           <motion.div
@@ -127,24 +138,17 @@ export default function BookshelfPage() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.3 }}
+            transition={{ duration: 0.25 }}
             className="fixed inset-0 z-40 bg-[#050507] flex flex-col items-center justify-center [perspective:2600px] p-6 cursor-default"
           >
-            {/* 開本開始前のみ「SHELF」戻るボタンを表示（タップした瞬間、一切のノイズを消す） */}
-            <AnimatePresence>
-              {!isOpening && (
-                <motion.button
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, transition: { duration: 0.15 } }}
-                  type="button"
-                  onClick={handleCloseModal}
-                  className="absolute top-6 left-6 text-xs font-mono tracking-widest text-zinc-400 hover:text-white transition py-2 px-3 rounded-lg bg-zinc-900/90 border border-zinc-800 hover:bg-zinc-800 z-[100] flex items-center gap-2 cursor-pointer shadow-lg"
-                >
-                  <ArrowLeft size={14} /> SHELF
-                </motion.button>
-              )}
-            </AnimatePresence>
+            {/* SHELF 戻るボタン（常時クリック可能） */}
+            <button
+              type="button"
+              onClick={handleCloseModal}
+              className="absolute top-6 left-6 text-xs font-mono tracking-widest text-zinc-400 hover:text-white transition py-2 px-3 rounded-lg bg-zinc-900/90 border border-zinc-800 hover:bg-zinc-800 z-[100] flex items-center gap-2 cursor-pointer shadow-lg"
+            >
+              <ArrowLeft size={14} /> SHELF
+            </button>
 
             {/* 本の立体ユニット */}
             <div
@@ -153,32 +157,34 @@ export default function BookshelfPage() {
             >
               <div className="absolute inset-x-4 -bottom-6 h-14 bg-black/95 blur-2xl rounded-[100%] pointer-events-none" />
 
-              {/* 本の背表紙・紙の束 */}
+              {/* 背表紙 */}
               <div className="absolute -left-3 inset-y-1.5 w-3 bg-[#111114] border-l border-zinc-800 rounded-l-md shadow-2xl z-0" />
               <div className="absolute -left-1 inset-y-0.5 w-1.5 bg-[#18181c] z-0" />
 
-              {/* 背後の見返し紙面（作品や白枠を一切置かず、完全な漆黒・無地の紙束に固定してチラ見えを完全遮断） */}
+              {/* 見返し紙面（完全な漆黒・無地の紙束） */}
               <div className="relative w-full h-full bg-[#0c0c0f] rounded-r-xl rounded-l-sm p-6 md:p-8 shadow-[25px_30px_70px_rgba(0,0,0,0.98)] border border-zinc-800/80 z-10 overflow-hidden">
-                {/* 綴じ目の深い陰影 */}
                 <div className="absolute left-0 inset-y-0 w-12 bg-gradient-to-r from-black via-black/40 to-transparent pointer-events-none" />
                 <div className="absolute inset-0 bg-gradient-to-br from-transparent to-black/40 pointer-events-none" />
               </div>
 
-              {/* 表紙カバー（タップされると1.6秒かけて左へゆっくりめくれる） */}
+              {/* 表紙カバー */}
               <motion.div
                 initial={{ rotateY: 0 }}
                 animate={{ rotateY: isOpening ? -140 : 0 }}
                 transition={{
                   duration: 1.6,
-                  ease: [0.18, 1, 0.22, 1], // 手でゆっくり開く贅沢な減速曲線
+                  ease: [0.18, 1, 0.22, 1],
                 }}
                 style={{
                   transformOrigin: 'left center',
                   transformStyle: 'preserve-3d',
+                  backfaceVisibility: 'hidden',
                 }}
-                className="absolute inset-0 bg-[#121216] border border-zinc-700/80 rounded-r-xl rounded-l-sm p-6 md:p-8 flex flex-col justify-between shadow-[25px_30px_70px_rgba(0,0,0,0.98)] z-30 overflow-hidden"
+                className={`absolute inset-0 bg-[#121216] border border-zinc-700/80 rounded-r-xl rounded-l-sm p-6 md:p-8 flex flex-col justify-between shadow-[25px_30px_70px_rgba(0,0,0,0.98)] z-30 overflow-hidden ${
+                  !isOpening ? 'group-hover:border-zinc-500' : ''
+                }`}
               >
-                {/* 表紙アート（第1作品のモノクロアート） */}
+                {/* 表紙アート */}
                 {selectedZine.firstPost?.media_url ? (
                   <div className="absolute inset-0 z-0 opacity-35 overflow-hidden pointer-events-none">
                     <img
@@ -192,7 +198,7 @@ export default function BookshelfPage() {
                   <div className="absolute inset-0 bg-gradient-to-br from-zinc-900/60 to-black/80 z-0" />
                 )}
 
-                {/* めくった裏側の無地黒装丁（鏡文字を防止する遮光内張り） */}
+                {/* 鏡文字防止用の黒い裏地 */}
                 <div
                   className="absolute inset-0 bg-[#0d0d10] border-r border-zinc-800 pointer-events-none"
                   style={{
@@ -201,7 +207,6 @@ export default function BookshelfPage() {
                   }}
                 />
 
-                {/* 表紙ヘッダー */}
                 <div className="relative z-10 flex justify-between items-start">
                   <span className="text-[10px] font-mono tracking-widest text-zinc-400 uppercase bg-black/70 px-2.5 py-1 rounded border border-zinc-800">
                     {selectedZine.region}
@@ -213,7 +218,6 @@ export default function BookshelfPage() {
                   )}
                 </div>
 
-                {/* 表紙フッター */}
                 <div className="relative z-10 space-y-2 pt-6">
                   <div className="text-[10px] font-mono tracking-widest text-amber-400 flex items-center gap-1">
                     <Star size={10} className="fill-amber-400" />
@@ -227,19 +231,11 @@ export default function BookshelfPage() {
               </motion.div>
             </div>
 
-            {/* 静止時の下部ガイダンス（開本が始まったら即座に消去） */}
-            <AnimatePresence>
-              {!isOpening && (
-                <motion.p
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0, transition: { duration: 0.15 } }}
-                  className="mt-8 text-xs font-mono text-zinc-500 tracking-wider text-center"
-                >
-                  表紙をタップして、ページをめくる
-                </motion.p>
-              )}
-            </AnimatePresence>
+            {!isOpening && (
+              <p className="mt-8 text-xs font-mono text-zinc-500 tracking-wider text-center">
+                表紙をタップして、ページをめくる
+              </p>
+            )}
           </motion.div>
         )}
       </AnimatePresence>
