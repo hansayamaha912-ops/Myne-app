@@ -20,7 +20,7 @@ export default function BookshelfPage() {
   const [selectedZine, setSelectedZine] = useState<any | null>(null);
   const [isOpening, setIsOpening] = useState(false);
 
-  // 本棚画面に復帰したときは必ず状態をクリアして本棚を表示
+  // 本棚画面に復帰したときは必ず状態をクリア
   useEffect(() => {
     setSelectedZine(null);
     setIsOpening(false);
@@ -47,7 +47,6 @@ export default function BookshelfPage() {
 
         if (zineError) throw zineError;
 
-        // 各ZINEの1枚目の作品を取得してバインド
         const fullZines = await Promise.all(
           (zineList || []).map(async (zine) => {
             const { data: posts } = await supabase
@@ -161,41 +160,14 @@ export default function BookshelfPage() {
               <div className="absolute -left-3 inset-y-1.5 w-3 bg-[#111114] border-l border-zinc-800 rounded-l-md shadow-2xl z-0" />
               <div className="absolute -left-1 inset-y-0.5 w-1.5 bg-[#18181c] z-0" />
 
-              {/* 開いた際に見える1ページ目（白いマット枠 ＋ 最初の作品） */}
-              <div className="relative w-full h-full bg-[#0f0f13] rounded-r-xl rounded-l-sm p-6 md:p-8 shadow-[25px_30px_70px_rgba(0,0,0,0.98)] flex flex-col justify-between border border-zinc-800/90 z-10 overflow-hidden">
-                <div className="absolute left-0 inset-y-0 w-8 bg-gradient-to-r from-black/80 to-transparent pointer-events-none" />
-
-                {/* 白いマット台紙 */}
-                <div className="relative flex-1 flex items-center justify-center bg-[#ffffff] rounded-lg p-3 md:p-4 shadow-[0_10px_35px_rgba(0,0,0,0.8)] border border-zinc-200/20">
-                  {selectedZine.firstPost?.media_url && selectedZine.firstPost?.media_type === 'image' && (
-                    <div className="relative flex items-center justify-center max-h-full max-w-full">
-                      <img
-                        src={selectedZine.firstPost.media_url}
-                        alt=""
-                        className="max-h-full max-w-full object-contain rounded-[2px] shadow-[0_2px_12px_rgba(0,0,0,0.06)]"
-                      />
-                      <div className="absolute inset-0 ring-1 ring-black/[0.04]" />
-                    </div>
-                  )}
-                </div>
-
-                {/* 1ページ目の奥付情報 */}
-                <div className="mt-5 pt-4 border-t border-zinc-800/80 flex justify-between items-end">
-                  <div className="space-y-1">
-                    <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest block">
-                      NO. 01
-                    </span>
-                    <h3 className="text-base font-semibold text-zinc-100 truncate">
-                      {selectedZine.firstPost?.title || selectedZine.title}
-                    </h3>
-                  </div>
-                  <span className="text-xs font-semibold text-zinc-300 font-mono">
-                    {selectedZine.firstPost?.author_name || 'ANONYMOUS'}
-                  </span>
-                </div>
+              {/* ★ここを修正：右側は作品や白枠を一切出さず、完全な無地・漆黒の紙面★ */}
+              <div className="relative w-full h-full bg-[#0e0e12] rounded-r-xl rounded-l-sm p-6 md:p-8 shadow-[25px_30px_70px_rgba(0,0,0,0.98)] border border-zinc-800/80 z-10 overflow-hidden flex flex-col justify-between">
+                {/* 綴じ目の影 */}
+                <div className="absolute left-0 inset-y-0 w-12 bg-gradient-to-r from-black via-black/40 to-transparent pointer-events-none" />
+                <div className="absolute inset-0 bg-gradient-to-br from-transparent to-black/50 pointer-events-none" />
               </div>
 
-              {/* 表紙カバー（1.6秒かけて左へめくれる） */}
+              {/* ★左側のめくれる表紙（スクショの質感そのまま維持）★ */}
               <motion.div
                 initial={{ rotateY: 0 }}
                 animate={{ rotateY: isOpening ? -140 : 0 }}
@@ -211,7 +183,7 @@ export default function BookshelfPage() {
                   !isOpening ? 'group-hover:border-zinc-500' : ''
                 }`}
               >
-                {/* 表紙のモノクロアート（不透明な黒ベースの上に重ねて透過を防ぐ） */}
+                {/* 表紙のモノクロアート */}
                 {selectedZine.firstPost?.media_url ? (
                   <div className="absolute inset-0 z-0 opacity-35 overflow-hidden pointer-events-none">
                     <img
@@ -225,17 +197,8 @@ export default function BookshelfPage() {
                   <div className="absolute inset-0 bg-gradient-to-br from-zinc-900/60 to-black/80 z-0" />
                 )}
 
-                {/* めくった裏側の遮光黒装丁（鏡文字を防止） */}
-                <div
-                  className="absolute inset-0 bg-[#0d0d10] border-r border-zinc-800 pointer-events-none"
-                  style={{
-                    transform: 'rotateY(180deg)',
-                    backfaceVisibility: 'hidden',
-                  }}
-                />
-
                 <div className="relative z-10 flex justify-between items-start">
-                  <span className="text-[10px] font-mono tracking-widest text-zinc-400 uppercase bg-black/70 px-2.5 py-1 rounded border border-zinc-800">
+                  <span className="text-[10px] font-mono tracking-widest text-zinc-400 uppercase bg-black/60 px-2.5 py-1 rounded border border-zinc-800">
                     {selectedZine.region}
                   </span>
                   {!isOpening && (
