@@ -1,22 +1,41 @@
-export const dynamic = 'force-dynamic';
+'use client';
 
+import { useEffect, useState } from 'react';
 import { createClient } from '../src/lib/supabase';
 import Link from 'next/link';
-import { Plus } from 'lucide-react';
+import { Plus, Loader2 } from 'lucide-react';
 
-export default async function Home() {
+export default function Home() {
   const supabase = createClient();
-  
-  const { data: zines, error } = await supabase
-    .from('zines')
-    .select('*')
-    .order('created_at', { ascending: false });
+  const [zines, setZines] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  if (error) {
+  useEffect(() => {
+    const fetchZines = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('zines')
+          .select('*')
+          .order('created_at', { ascending: false });
+
+        if (error) throw error;
+        setZines(data || []);
+      } catch (err: any) {
+        setErrorMsg(err.message || 'データ取得に失敗しました');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchZines();
+  }, []);
+
+  if (errorMsg) {
     return (
       <main className="min-h-screen bg-black text-white p-8 flex flex-col items-center justify-center">
         <h1 className="text-red-500 font-mono text-xl mb-2">Supabase Connection Error</h1>
-        <p className="text-zinc-400 font-mono text-sm">{error.message}</p>
+        <p className="text-zinc-400 font-mono text-sm">{errorMsg}</p>
       </main>
     );
   }
@@ -42,7 +61,11 @@ export default async function Home() {
         </div>
 
         <div className="space-y-3">
-          {zines && zines.length > 0 ? (
+          {loading ? (
+            <div className="flex items-center justify-center py-6 text-zinc-500">
+              <Loader2 size={20} className="animate-spin" />
+            </div>
+          ) : zines.length > 0 ? (
             zines.map((zine) => (
               <div
                 key={zine.id}
