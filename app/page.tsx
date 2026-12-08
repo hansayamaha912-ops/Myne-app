@@ -1,9 +1,10 @@
 import { createClient } from '../src/lib/supabase';
+import Link from 'next/link';
+import { Plus } from 'lucide-react';
 
 export default async function Home() {
   const supabase = createClient();
   
-  // SupabaseからZINE一覧を取得
   const { data: zines, error } = await supabase
     .from('zines')
     .select('*')
@@ -28,7 +29,15 @@ export default async function Home() {
           </span>
         </div>
 
-        <h1 className="text-lg font-medium mb-4">ZINE Database Check</h1>
+        <div className="flex items-center justify-between mb-4">
+          <h1 className="text-lg font-medium">ZINE Database Check</h1>
+          <Link
+            href="/submit"
+            className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 bg-zinc-100 text-zinc-900 rounded-md font-medium hover:bg-white transition"
+          >
+            <Plus size={14} /> 作品を寄稿
+          </Link>
+        </div>
 
         <div className="space-y-3">
           {zines && zines.length > 0 ? (
