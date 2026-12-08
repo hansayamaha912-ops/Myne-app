@@ -1,3 +1,5 @@
+export const dynamic = 'force-dynamic';
+
 import { createClient } from '../src/lib/supabase';
 import Link from 'next/link';
 import { Plus } from 'lucide-react';
