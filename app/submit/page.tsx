@@ -1,43 +1,94 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '../../src/lib/supabase';
-import { Upload, ArrowLeft, Loader2, CheckCircle2 } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import {
+  UploadCloud,
+  ArrowLeft,
+  Loader2,
+  FileText,
+  Image as ImageIcon,
+  Film,
+  Music,
+  Box,
+  CheckCircle2,
+  X,
+} from 'lucide-react';
 import Link from 'next/link';
+
+type MediaType = 'image' | 'video' | 'audio' | 'model_3d';
 
 export default function SubmitPage() {
   const router = useRouter();
   const supabase = createClient();
 
-  const [file, setFile] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [isDragging, setIsDragging] = useState(false);
+  const [zines, setZines] = useState<any[]>([]);
+  const [selectedZineId, setSelectedZineId] = useState<string>('');
+
   const [title, setTitle] = useState('');
   const [authorName, setAuthorName] = useState('');
   const [caption, setCaption] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // 拡張子からmedia_typeを自動判別
-  const detectMediaType = (filename: string): 'image' | 'video' | 'audio' | 'model_3d' => {
-    const ext = filename.split('.').pop()?.toLowerCase() || '';
-    if (['jpg', 'jpeg', 'png', 'webp', 'gif', 'svg'].includes(ext)) return 'image';
-    if (['mp4', 'webm', 'mov'].includes(ext)) return 'video';
-    if (['mp3', 'wav', 'ogg', 'm4a'].includes(ext)) return 'audio';
-    if (['glb', 'gltf', 'obj'].includes(ext)) return 'model_3d';
+  const [file, setFile] = useState<File | null>(null);
+  const [mediaType, setMediaType] = useState<MediaType>('image');
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+
+  const [isDragging, setIsDragging] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // 公開中のZINE（最新週順）を取得
+  useEffect(() => {
+    const fetchZines = async () => {
+      const { data } = await supabase
+        .from('zines')
+        .select('*')
+        .order('issue_year', { ascending: false })
+        .order('issue_week', { ascending: false });
+
+      if (data && data.length > 0) {
+        setZines(data);
+        setSelectedZineId(data[0].id); // デフォルトで最新のZINEを選択
+      }
+    };
+    fetchZines();
+  }, []);
+
+  // ファイルの種類を MIME タイプまたは拡張子から判定
+  const detectMediaType = (file: File): MediaType => {
+    const mime = file.type;
+    const name = file.name.toLowerCase();
+
+    if (mime.startsWith('image/')) return 'image';
+    if (mime.startsWith('video/')) return 'video';
+    if (mime.startsWith('audio/')) return 'audio';
+    if (name.endsWith('.glb') || name.endsWith('.gltf')) return 'model_3d';
+
+    // 拡張子からのフォールバック判定
+    if (/\.(jpg|jpeg|png|webp|gif)$/i.test(name)) return 'image';
+    if (/\.(mp4|webm|mov)$/i.test(name)) return 'video';
+    if (/\.(mp3|wav|m4a|aac|ogg)$/i.test(name)) return 'audio';
+
     return 'image';
   };
 
-  const handleFileSelect = (selectedFile: File) => {
+  const handleFileProcess = (selectedFile: File) => {
+    const type = detectMediaType(selectedFile);
+    setMediaType(type);
     setFile(selectedFile);
-    if (selectedFile.type.startsWith('image/')) {
-      setPreviewUrl(URL.createObjectURL(selectedFile));
+
+    if (type === 'image' || type === 'video' || type === 'audio') {
+      const url = URL.createObjectURL(selectedFile);
+      setPreviewUrl(url);
     } else {
-      setPreviewUrl(null);
+      setPreviewUrl(null); // 3Dアセットはファイル情報のみプレビュー
     }
   };
 
-  // ドラッグ＆ドロップ処理
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(true);
@@ -50,179 +101,301 @@ export default function SubmitPage() {
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      handleFileSelect(e.dataTransfer.files[0]);
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      handleFileProcess(e.dataTransfer.files[0]);
     }
   };
 
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      handleFileProcess(e.target.files[0]);
+    }
+  };
+
+  const clearFile = () => {
+    setFile(null);
+    setPreviewUrl(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  // 寄稿送信
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!file || !title.trim() || !authorName.trim()) {
-      alert('タイトル、作者名、ファイルは必須です');
-      return;
-    }
+    if (!file || !selectedZineId || !title.trim()) return;
 
-    setIsSubmitting(true);
+    setUploading(true);
+    setUploadProgress(10);
 
     try {
-      const { data: latestZine } = await supabase
-        .from('zines')
-        .select('id')
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .single();
+      // 1. Storageへのファイルアップロード
+      const fileExt = file.name.split('.').pop() || 'bin';
+      const cleanFileName = `${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${fileExt}`;
+      const filePath = `contributions/${cleanFileName}`;
 
-      if (!latestZine) throw new Error('投稿先のZINEが見つかりません');
+      setUploadProgress(40);
 
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${Date.now()}-${Math.random().toString(36).substring(2)}.${fileExt}`;
-      const filePath = `uploads/${fileName}`;
-
-      const { error: uploadError } = await supabase.storage
+      const { data: uploadData, error: uploadError } = await supabase.storage
         .from('zine-media')
-        .upload(filePath, file);
+        .upload(filePath, file, {
+          cacheControl: '3600',
+          upsert: false,
+        });
 
       if (uploadError) throw uploadError;
 
-      const { data: { publicUrl } } = supabase.storage
+      setUploadProgress(70);
+
+      // 公開URLの取得
+      const { data: publicUrlData } = supabase.storage
         .from('zine-media')
         .getPublicUrl(filePath);
 
-      const mediaType = detectMediaType(file.name);
+      const mediaUrl = publicUrlData.publicUrl;
 
-      const { error: insertError } = await supabase.from('posts').insert([
+      // 2. posts テーブルへのレコード挿入
+      const { error: postError } = await supabase.from('posts').insert([
         {
-          zine_id: latestZine.id,
-          title,
-          author_name: authorName,
-          caption,
+          zine_id: selectedZineId,
+          title: title.trim(),
+          author_name: authorName.trim() || 'ANONYMOUS',
+          caption: caption.trim() || null,
           media_type: mediaType,
-          media_url: publicUrl,
+          media_url: mediaUrl,
         },
       ]);
 
-      if (insertError) throw insertError;
+      if (postError) throw postError;
 
-      router.push(`/zine/${latestZine.id}`);
-      router.refresh();
+      setUploadProgress(100);
+
+      // 投稿完了後、そのZINEの見開きビューアへ遷移
+      setTimeout(() => {
+        router.push(`/zine/${selectedZineId}`);
+      }, 600);
     } catch (err: any) {
-      alert(`エラー: ${err.message || '投稿に失敗しました'}`);
-    } finally {
-      setIsSubmitting(false);
+      console.error('Submission failed:', err);
+      alert('寄稿の送信に失敗しました: ' + (err.message || '通信環境をご確認ください'));
+      setUploading(false);
     }
   };
 
   return (
-    <main className="min-h-screen bg-zinc-950 text-zinc-100 p-6 flex flex-col items-center justify-center">
-      <div className="max-w-md w-full">
+    <main className="min-h-screen bg-[#060608] text-zinc-100 flex flex-col justify-between p-6 md:p-12 relative selection:bg-zinc-800">
+      {/* 上部ヘッダー */}
+      <header className="max-w-2xl w-full mx-auto flex items-center justify-between pb-8 border-b border-zinc-900/90">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-200 transition mb-6"
+          className="text-xs font-mono tracking-widest text-zinc-400 hover:text-white transition flex items-center gap-1.5 py-1 px-2.5 rounded hover:bg-zinc-900"
         >
-          <ArrowLeft size={14} /> 戻る
+          <ArrowLeft size={14} /> SHELF
         </Link>
+        <span className="text-[11px] font-mono tracking-widest text-zinc-500 uppercase">
+          SUBMIT A FRAGMENT
+        </span>
+      </header>
 
-        <div className="border border-zinc-800 rounded-xl p-6 bg-zinc-900/60 backdrop-blur">
-          <h1 className="text-xl font-semibold mb-1">作品を寄稿する</h1>
-          <p className="text-xs text-zinc-400 mb-6 font-mono">Tokyo / Week 50 に自動製本されます</p>
+      {/* 投稿フォームコンテナ */}
+      <div className="max-w-2xl w-full mx-auto my-8 flex-1">
+        <div className="mb-8 space-y-1">
+          <h1 className="text-2xl font-light tracking-wide text-zinc-100">作品を寄稿する</h1>
+          <p className="text-xs text-zinc-500 font-mono">
+            未完成の試作・断片を毎週のZINEに刻む。評価の数は誰にも見えません。
+          </p>
+        </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-xs font-medium text-zinc-400 mb-1">作品ファイル</label>
-              <div
-                onDragOver={handleDragOver}
-                onDragLeave={handleDragLeave}
-                onDrop={handleDrop}
-                className={`relative flex flex-col items-center justify-center w-full min-h-[160px] border border-dashed rounded-lg transition overflow-hidden ${
-                  isDragging
-                    ? 'border-indigo-400 bg-indigo-500/10'
-                    : 'border-zinc-700 bg-zinc-900/80 hover:border-zinc-500'
-                }`}
-              >
-                {previewUrl ? (
-                  <div className="relative w-full h-44 flex items-center justify-center bg-black/40">
-                    <img src={previewUrl} alt="Preview" className="max-h-full object-contain p-2" />
-                    <span className="absolute bottom-2 right-2 bg-black/70 text-[10px] px-2 py-0.5 rounded text-zinc-300">
-                      変更するにはクリックまたは再投下
+        <form onSubmit={handleSubmit} className="space-y-6 font-sans">
+          {/* 寄稿先のZINE選択 */}
+          <div className="space-y-2">
+            <label className="text-xs font-mono text-zinc-400 uppercase tracking-wider block">
+              TARGET ISSUE / 収録先の号
+            </label>
+            <select
+              value={selectedZineId}
+              onChange={(e) => setSelectedZineId(e.target.value)}
+              className="w-full bg-[#101014] border border-zinc-800 text-zinc-200 rounded-lg px-4 py-2.5 text-xs font-mono focus:outline-none focus:border-zinc-500 transition"
+              required
+            >
+              {zines.map((z) => (
+                <option key={z.id} value={z.id}>
+                  {z.title} ({z.region} / Week {z.issue_week}, {z.issue_year})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* マルチメディア・ドラッグ＆ドロップエリア */}
+          <div className="space-y-2">
+            <div className="flex justify-between items-center">
+              <label className="text-xs font-mono text-zinc-400 uppercase tracking-wider">
+                MEDIA FRAGMENT / 作品データ
+              </label>
+              <span className="text-[10px] font-mono text-zinc-600">
+                IMAGE · VIDEO · AUDIO · 3D (.GLB)
+              </span>
+            </div>
+
+            <div
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+              onClick={() => !file && fileInputRef.current?.click()}
+              className={`relative border-2 border-dashed rounded-xl p-6 transition-all duration-200 text-center flex flex-col items-center justify-center min-h-[220px] ${
+                isDragging
+                  ? 'border-amber-400/80 bg-amber-950/10'
+                  : file
+                  ? 'border-zinc-700 bg-[#0d0d10]'
+                  : 'border-zinc-800 bg-[#0c0c0f] hover:border-zinc-600 cursor-pointer'
+              }`}
+            >
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*,video/mp4,video/webm,audio/mp3,audio/wav,audio/m4a,.glb,.gltf"
+                onChange={handleFileChange}
+                className="hidden"
+              />
+
+              {file ? (
+                <div className="w-full flex flex-col items-center space-y-4">
+                  {/* プレビュー表示 */}
+                  <div className="relative max-h-52 max-w-full rounded-lg overflow-hidden border border-zinc-800 bg-black/60 flex items-center justify-center p-2">
+                    {mediaType === 'image' && previewUrl && (
+                      <img
+                        src={previewUrl}
+                        alt="Preview"
+                        className="max-h-44 object-contain rounded"
+                      />
+                    )}
+
+                    {mediaType === 'video' && previewUrl && (
+                      <video
+                        src={previewUrl}
+                        controls
+                        className="max-h-44 rounded"
+                      />
+                    )}
+
+                    {mediaType === 'audio' && previewUrl && (
+                      <div className="py-6 px-4 w-64 text-center space-y-2">
+                        <Music className="w-8 h-8 mx-auto text-amber-400/80 animate-pulse" />
+                        <audio src={previewUrl} controls className="w-full h-8" />
+                      </div>
+                    )}
+
+                    {mediaType === 'model_3d' && (
+                      <div className="py-8 px-6 text-center space-y-2">
+                        <Box className="w-10 h-10 mx-auto text-cyan-400" />
+                        <span className="text-xs font-mono text-zinc-300 block">
+                          3D Model Asset (.GLB / .GLTF)
+                        </span>
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        clearFile();
+                      }}
+                      className="absolute top-2 right-2 p-1.5 rounded-full bg-black/80 hover:bg-zinc-800 text-zinc-400 hover:text-white transition"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+
+                  {/* 認識されたファイル属性 */}
+                  <div className="flex items-center gap-2 text-xs font-mono text-zinc-400">
+                    <span className="px-2 py-0.5 rounded bg-zinc-800 text-[10px] uppercase font-semibold text-zinc-300">
+                      {mediaType}
+                    </span>
+                    <span className="truncate max-w-[260px]">{file.name}</span>
+                    <span className="text-zinc-600">
+                      ({(file.size / 1024 / 1024).toFixed(2)} MB)
                     </span>
                   </div>
-                ) : (
-                  <div className="p-4 text-center">
-                    <Upload size={24} className="mx-auto text-zinc-500 mb-2" />
-                    <p className="text-xs text-zinc-300 font-medium mb-1">
-                      ここにファイルをドラッグ＆投下
+                </div>
+              ) : (
+                <div className="space-y-3 pointer-events-none">
+                  <div className="w-12 h-12 rounded-full bg-zinc-900 border border-zinc-800 flex items-center justify-center mx-auto text-zinc-400">
+                    <UploadCloud size={20} />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-xs font-medium text-zinc-300">
+                      ファイルをドラッグ＆ドロップ、またはクリックして選択
                     </p>
-                    <p className="text-[11px] text-zinc-500">
-                      画像・動画・音楽・3D (.glb) またはクリックして選択
+                    <p className="text-[10px] font-mono text-zinc-500">
+                      PNG, JPG, MP4, MP3, WAV, GLB (Max 50MB)
                     </p>
                   </div>
-                )}
-                <input
-                  type="file"
-                  className="absolute inset-0 opacity-0 cursor-pointer"
-                  onChange={(e) => e.target.files?.[0] && handleFileSelect(e.target.files[0])}
-                />
-              </div>
-              {file && (
-                <div className="flex items-center gap-1.5 mt-2 text-xs text-emerald-400">
-                  <CheckCircle2 size={13} />
-                  <span className="truncate">{file.name} ({(file.size / 1024 / 1024).toFixed(2)} MB)</span>
                 </div>
               )}
             </div>
+          </div>
 
-            <div>
-              <label className="block text-xs font-medium text-zinc-400 mb-1">タイトル</label>
+          {/* 作品情報フォーム */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <label className="text-xs font-mono text-zinc-400 uppercase tracking-wider block">
+                TITLE / 作品名 <span className="text-amber-400">*</span>
+              </label>
               <input
                 type="text"
-                required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="作品タイトル"
-                className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500"
+                placeholder="例: 白昼夢の断片"
+                required
+                className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-lg px-4 py-2.5 text-xs font-sans placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 transition"
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-medium text-zinc-400 mb-1">作者名 / ニックネーム</label>
+            <div className="space-y-2">
+              <label className="text-xs font-mono text-zinc-400 uppercase tracking-wider block">
+                CONTRIBUTOR / 名義
+              </label>
               <input
                 type="text"
-                required
                 value={authorName}
                 onChange={(e) => setAuthorName(e.target.value)}
-                placeholder="Name"
-                className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500"
+                placeholder="未入力の場合は ANONYMOUS"
+                className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-lg px-4 py-2.5 text-xs font-mono placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 transition"
               />
             </div>
+          </div>
 
-            <div>
-              <label className="block text-xs font-medium text-zinc-400 mb-1">キャプション / ボツ理由など</label>
-              <textarea
-                value={caption}
-                onChange={(e) => setCaption(e.target.value)}
-                placeholder="制作背景や断片的なメモ（任意）"
-                rows={2}
-                className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500 resize-none"
-              />
-            </div>
+          <div className="space-y-2">
+            <label className="text-xs font-mono text-zinc-400 uppercase tracking-wider block">
+              CAPTION / 断片のメモ・意図（任意）
+            </label>
+            <textarea
+              value={caption}
+              onChange={(e) => setCaption(e.target.value)}
+              rows={3}
+              placeholder="ボツになった理由、深夜の着想メモ、制作ツールなど..."
+              className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-lg p-3 text-xs font-sans placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 transition resize-none"
+            />
+          </div>
 
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full py-2.5 px-4 bg-zinc-100 text-zinc-900 font-medium rounded-lg text-sm hover:bg-white transition flex items-center justify-center gap-2 disabled:opacity-50"
-            >
-              {isSubmitting ? (
-                <>
-                  <Loader2 size={16} className="animate-spin" />
-                  ZINEを製本中...
-                </>
-              ) : (
-                'ZINEに追加する'
-              )}
-            </button>
-          </form>
-        </div>
+          {/* 送信ボタン */}
+          <button
+            type="submit"
+            disabled={!file || !title.trim() || uploading}
+            className="w-full py-3 rounded-lg bg-zinc-100 text-zinc-950 font-medium text-xs tracking-wider uppercase hover:bg-white disabled:opacity-30 disabled:cursor-not-allowed transition flex items-center justify-center gap-2 cursor-pointer shadow-md"
+          >
+            {uploading ? (
+              <>
+                <Loader2 size={15} className="animate-spin" />
+                <span>寄稿中... {uploadProgress}%</span>
+              </>
+            ) : (
+              <span>この号に寄稿する</span>
+            )}
+          </button>
+        </form>
       </div>
+
+      <footer className="max-w-2xl w-full mx-auto pt-6 border-t border-zinc-900/90 text-center text-[10px] font-mono text-zinc-600">
+        MYNE SUBMISSION ARCHIVE · 2026
+      </footer>
     </main>
   );
 }
