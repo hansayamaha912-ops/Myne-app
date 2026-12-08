@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState, useRef } from 'react';
 import { useParams } from 'next/navigation';
 import { createClient } from '../../../src/lib/supabase';
 import { motion, AnimatePresence, type Variants, type PanInfo } from 'framer-motion';
-import { ChevronLeft, ChevronRight, Plus, Loader2, Maximize2, Heart } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Loader2, Maximize2 } from 'lucide-react';
 import Link from 'next/link';
 
 function ZineViewerContent() {
@@ -17,10 +17,10 @@ function ZineViewerContent() {
   const [direction, setDirection] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  // いいね機能
+  // いいね管理
   const [clientId, setClientId] = useState<string>('');
   const [likedPosts, setLikedPosts] = useState<{ [postId: string]: boolean }>({});
-  const [showHeartAnim, setShowHeartAnim] = useState(false);
+  const [isBouncing, setIsBouncing] = useState(false);
   const lastTapRef = useRef<number>(0);
 
   useEffect(() => {
@@ -78,16 +78,17 @@ function ZineViewerContent() {
   const currentPost = posts[currentIndex];
   const isLiked = currentPost ? !!likedPosts[currentPost.id] : false;
 
+  // いいねトグル & ポップアップ拡大バウンス発火
   const toggleLike = async () => {
     if (!currentPost || !clientId) return;
     const postId = currentPost.id;
     const nextState = !likedPosts[postId];
 
     setLikedPosts((prev) => ({ ...prev, [postId]: nextState }));
-    if (nextState) {
-      setShowHeartAnim(true);
-      setTimeout(() => setShowHeartAnim(false), 900);
-    }
+
+    // 15%拡大バウンスアニメーションのトリガー
+    setIsBouncing(true);
+    setTimeout(() => setIsBouncing(false), 450);
 
     try {
       if (nextState) {
@@ -100,6 +101,7 @@ function ZineViewerContent() {
     }
   };
 
+  // ダブルタップ / クリック判定
   const handleArtClick = () => {
     const now = Date.now();
     const DOUBLE_TAP_DELAY = 300;
@@ -148,7 +150,6 @@ function ZineViewerContent() {
     );
   }
 
-  // リアルな紙のページめくり
   const paperFlipVariants: Variants = {
     enter: (dir: number) => ({
       rotateY: dir > 0 ? 80 : -80,
@@ -204,14 +205,13 @@ function ZineViewerContent() {
 
       {/* 本の立体ステージ */}
       <div className="flex-1 flex items-center justify-center relative w-full max-w-3xl mx-auto py-6 [perspective:2200px]">
-        {/* 背景の接地シャドウ */}
         <div className="absolute inset-x-8 bottom-4 h-14 bg-black/95 blur-2xl rounded-[100%] pointer-events-none" />
 
         {posts.length === 0 ? (
           <div className="text-center text-zinc-600 font-mono text-xs">まだ作品が収録されていません</div>
         ) : (
           <div className="relative w-full max-w-xl aspect-[3/4] max-h-[72vh] flex items-center justify-center">
-            {/* 本の背表紙・厚み（ブラック基調） */}
+            {/* 本の背表紙・厚み */}
             <div className="absolute -left-3 inset-y-1.5 w-3 bg-[#111114] border-l border-zinc-800 rounded-l-md shadow-2xl z-0" />
             <div className="absolute -left-1.5 inset-y-0.5 w-2 bg-[#18181c] z-0" />
 
@@ -227,7 +227,6 @@ function ZineViewerContent() {
                 dragConstraints={{ left: 0, right: 0 }}
                 dragElastic={0.2}
                 onDragEnd={handleDragEnd}
-                /* ページ本体は黒ベース（#0e0e11） */
                 className="relative w-full h-full bg-[#0f0f13] text-zinc-100 rounded-r-xl rounded-l-sm p-6 md:p-8 shadow-[25px_30px_70px_rgba(0,0,0,0.98)] flex flex-col justify-between cursor-grab active:cursor-grabbing overflow-hidden border border-zinc-800/90"
                 style={{
                   transformStyle: 'preserve-3d',
@@ -237,12 +236,13 @@ function ZineViewerContent() {
                 {/* 綴じ目の影 */}
                 <div className="absolute left-0 inset-y-0 w-8 bg-gradient-to-r from-black/80 via-black/30 to-transparent pointer-events-none z-10" />
 
-                {/* ★ここがポイント：作品を囲うマット（内枠）だけを真っ白にして浮き上がらせる★ */}
-                <div
+                {/* 白いマット枠 & 作品（ダブルタップで15%バウンス拡大） */}
+                <motion.div
                   onClick={handleArtClick}
-                  className="relative flex-1 flex items-center justify-center bg-[#ffffff] rounded-lg overflow-hidden p-3 md:p-4 shadow-[0_10px_35px_rgba(0,0,0,0.8)] border border-zinc-200/20 group z-0 transition-transform duration-300"
+                  animate={isBouncing ? { scale: 1.14, z: 40 } : { scale: 1, z: 0 }}
+                  transition={{ type: 'spring', stiffness: 350, damping: 18 }}
+                  className="relative flex-1 flex items-center justify-center bg-[#ffffff] rounded-lg overflow-hidden p-3 md:p-4 shadow-[0_10px_35px_rgba(0,0,0,0.8)] border border-zinc-200/20 group z-0 cursor-pointer"
                 >
-                  {/* 作品表示エリア（背景色を白にし、内側にうっすらシャドウを重ねてエッジを溶け込ませる） */}
                   <div className="relative w-full h-full flex items-center justify-center overflow-hidden rounded bg-[#ffffff]">
                     {currentPost.media_type === 'image' && (
                       <div className="relative flex items-center justify-center max-h-full max-w-full">
@@ -251,7 +251,6 @@ function ZineViewerContent() {
                           alt={currentPost.title}
                           className="max-h-full max-w-full object-contain rounded-[2px] shadow-[0_2px_12px_rgba(0,0,0,0.06)] pointer-events-none"
                         />
-                        {/* エッジの段差・余白の色差をふんわりぼかす微細なインナーシャドウマスク */}
                         <div className="absolute inset-0 rounded-[2px] ring-1 ring-black/[0.04] pointer-events-none" />
                       </div>
                     )}
@@ -282,21 +281,6 @@ function ZineViewerContent() {
                     )}
                   </div>
 
-                  {/* ダブルタップ時のハート演出 */}
-                  <AnimatePresence>
-                    {showHeartAnim && (
-                      <motion.div
-                        initial={{ scale: 0, opacity: 0 }}
-                        animate={{ scale: 1.25, opacity: 1 }}
-                        exit={{ scale: 1.6, opacity: 0 }}
-                        transition={{ duration: 0.5, ease: 'easeOut' }}
-                        className="absolute inset-0 flex items-center justify-center pointer-events-none z-30"
-                      >
-                        <Heart className="w-20 h-20 text-rose-500 fill-rose-500 drop-shadow-[0_8px_20px_rgba(244,63,94,0.5)]" />
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-
                   <a
                     href={currentPost.media_url}
                     target="_blank"
@@ -305,9 +289,9 @@ function ZineViewerContent() {
                   >
                     <Maximize2 size={13} />
                   </a>
-                </div>
+                </motion.div>
 
-                {/* 奥付・タイポグラフィ（黒ページ用のクリーンなモノクロ） */}
+                {/* 奥付・タイポグラフィ（右下のハートボタンを削除） */}
                 <div className="mt-5 pt-4 border-t border-zinc-800/80 flex justify-between items-end gap-4 z-10">
                   <div className="space-y-1 max-w-[70%]">
                     <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest block">
@@ -323,33 +307,13 @@ function ZineViewerContent() {
                     )}
                   </div>
 
-                  <div className="flex flex-col items-end gap-2 flex-shrink-0 font-mono">
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleLike();
-                      }}
-                      className={`p-1.5 rounded-full border transition flex items-center gap-1 ${
-                        isLiked
-                          ? 'border-rose-500 bg-rose-500/10 text-rose-400'
-                          : 'border-zinc-800 bg-zinc-900 text-zinc-500 hover:text-zinc-300'
-                      }`}
-                      title={isLiked ? 'いいねを取り消す' : '作者に届ける（ダブルタップでも可）'}
-                    >
-                      <Heart
-                        size={14}
-                        className={isLiked ? 'fill-rose-400 text-rose-400' : ''}
-                      />
-                    </button>
-
-                    <div className="text-right">
-                      <span className="text-[9px] text-zinc-500 uppercase tracking-wider block">
-                        CONTRIBUTOR
-                      </span>
-                      <span className="text-xs font-semibold text-zinc-300">
-                        {currentPost.author_name}
-                      </span>
-                    </div>
+                  <div className="text-right flex-shrink-0 font-mono">
+                    <span className="text-[9px] text-zinc-500 uppercase tracking-wider block">
+                      CONTRIBUTOR
+                    </span>
+                    <span className="text-xs font-semibold text-zinc-300">
+                      {currentPost.author_name}
+                    </span>
                   </div>
                 </div>
               </motion.div>
