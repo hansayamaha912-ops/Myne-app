@@ -52,13 +52,13 @@ export default function BookshelfPage() {
     return () => clearTimeout(timer);
   }, []);
 
-  // 本をクリックした時の開本演出シーケンス
+  // 本をクリックした時の開本演出シーケンス（じっくり1.4秒の開本体験）
   const handleOpenBook = (zine: any) => {
     setOpeningZine(zine);
-    // 表紙が完全に開ききったタイミングでページ遷移
+    // 表紙が完全に開ききり、中の作品が静かに手前に収まった絶妙なタイミングで遷移
     setTimeout(() => {
       router.push(`/zine/${zine.id}`);
-    }, 750);
+    }, 1400);
   };
 
   return (
@@ -89,22 +89,24 @@ export default function BookshelfPage() {
         )}
       </AnimatePresence>
 
-      {/* 2. 本を開くインタラクション・オーバーレイ（開本シネマティック） */}
+      {/* 2. 本を開くインタラクション・オーバーレイ（重厚な開本シネマティック） */}
       <AnimatePresence>
         {openingZine && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-40 bg-[#060608]/90 backdrop-blur-md flex items-center justify-center [perspective:2400px] pointer-events-none"
+            transition={{ duration: 0.6 }}
+            className="fixed inset-0 z-40 bg-[#060608]/95 backdrop-blur-md flex items-center justify-center [perspective:2400px] pointer-events-none"
           >
+            {/* 本の立体ユニット全体 */}
             <motion.div
-              initial={{ scale: 0.85, y: 30 }}
+              initial={{ scale: 0.86, y: 35 }}
               animate={{ scale: 1, y: 0 }}
-              transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+              transition={{ duration: 1.35, ease: [0.16, 1, 0.3, 1] }}
               className="relative w-full max-w-xl aspect-[3/4] max-h-[72vh] flex items-center justify-center"
             >
-              {/* 本の背表紙・束 */}
+              {/* 本の背表紙・厚み */}
               <div className="absolute -left-3 inset-y-1.5 w-3 bg-[#111114] border-l border-zinc-800 rounded-l-md shadow-2xl z-0" />
 
               {/* 開かれた後の1ページ目（内側：白枠と最初の作品） */}
@@ -140,17 +142,20 @@ export default function BookshelfPage() {
                 </div>
               </div>
 
-              {/* 表紙カバー（左の背表紙を支点にペラリと開くアニメーション） */}
+              {/* 表紙カバー（1.3秒かけてゆっくり重厚にペラリと開く） */}
               <motion.div
                 initial={{ rotateY: 0 }}
-                animate={{ rotateY: -115 }}
-                transition={{ duration: 0.75, ease: [0.25, 1, 0.5, 1] }}
+                animate={{ rotateY: -125 }}
+                transition={{
+                  duration: 1.3,
+                  ease: [0.22, 1, 0.36, 1], // 優雅で重厚な減速カーブ
+                }}
                 style={{
                   transformOrigin: 'left center',
                   transformStyle: 'preserve-3d',
                   backfaceVisibility: 'hidden',
                 }}
-                className="absolute inset-0 bg-[#121216] border border-zinc-700 rounded-r-xl rounded-l-sm p-5 flex flex-col justify-between shadow-[20px_25px_60px_rgba(0,0,0,0.95)] z-20 overflow-hidden"
+                className="absolute inset-0 bg-[#121216] border border-zinc-700 rounded-r-xl rounded-l-sm p-5 flex flex-col justify-between shadow-[25px_30px_70px_rgba(0,0,0,0.98)] z-20 overflow-hidden"
               >
                 {/* カバーのアート */}
                 {openingZine.posts?.[0]?.media_url && (
