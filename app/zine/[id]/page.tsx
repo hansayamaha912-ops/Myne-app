@@ -1,13 +1,14 @@
 'use client';
 
 import { Suspense, useEffect, useState, useRef } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { createClient } from '../../../src/lib/supabase';
 import { motion, AnimatePresence, type Variants, type PanInfo } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Plus, Loader2, Maximize2, Star, ArrowLeft } from 'lucide-react';
 
 function ZineViewerContent() {
   const { id } = useParams();
+  const router = useRouter();
   const supabase = createClient();
 
   const [zine, setZine] = useState<any>(null);
@@ -16,7 +17,7 @@ function ZineViewerContent() {
   const [direction, setDirection] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  // スター管理
+  // スター（いいね）管理
   const [clientId, setClientId] = useState<string>('');
   const [likedPosts, setLikedPosts] = useState<{ [postId: string]: boolean }>({});
   const [isBreathing, setIsBreathing] = useState(false);
@@ -138,11 +139,11 @@ function ZineViewerContent() {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'ArrowRight') nextSlide();
       if (e.key === 'ArrowLeft') prevSlide();
-      if (e.key === 'Escape') window.location.href = '/';
+      if (e.key === 'Escape') router.push('/');
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [currentIndex, posts.length]);
+  }, [currentIndex, posts.length, router]);
 
   if (loading) {
     return (
@@ -183,14 +184,15 @@ function ZineViewerContent() {
 
   return (
     <main className="h-screen w-screen bg-[#050507] text-zinc-100 flex flex-col justify-center items-center select-none overflow-hidden relative">
-      {/* 画面上部ヘッダー（z-[999] で確実にクリック可能） */}
+      {/* 画面上部ヘッダー（最前面固定・router.pushで本棚へ） */}
       <header className="fixed top-0 inset-x-0 h-16 z-[999] bg-[#050507]/95 backdrop-blur-md border-b border-zinc-900/90 px-6 flex items-center justify-between pointer-events-auto">
-        <a
-          href="/"
+        <button
+          type="button"
+          onClick={() => router.push('/')}
           className="text-xs font-mono tracking-widest text-zinc-400 hover:text-white transition flex items-center gap-1.5 py-2 px-3 rounded hover:bg-zinc-900 cursor-pointer"
         >
           <ArrowLeft size={14} /> SHELF
-        </a>
+        </button>
 
         <div className="text-center font-mono pointer-events-none">
           <div className="text-xs uppercase tracking-widest text-zinc-200 font-semibold">{zine?.title}</div>
@@ -199,12 +201,13 @@ function ZineViewerContent() {
           </div>
         </div>
 
-        <a
-          href="/submit"
+        <button
+          type="button"
+          onClick={() => router.push('/submit')}
           className="inline-flex items-center gap-1 text-xs px-3.5 py-1.5 bg-zinc-100 text-zinc-900 rounded font-medium hover:bg-white transition cursor-pointer"
         >
           <Plus size={13} /> 寄稿する
-        </a>
+        </button>
       </header>
 
       {/* 本の立体ステージ */}
@@ -239,7 +242,7 @@ function ZineViewerContent() {
               >
                 <div className="absolute left-0 inset-y-0 w-8 bg-gradient-to-r from-black/80 via-black/30 to-transparent pointer-events-none z-10" />
 
-                {/* 白枠マット台紙 & 作品 */}
+                {/* 白枠マット台紙 & 作品（呼吸バウンス・ダブルタップ対応） */}
                 <motion.div
                   onClick={handleArtClick}
                   animate={
@@ -301,6 +304,7 @@ function ZineViewerContent() {
                     )}
                   </div>
 
+                  {/* 星（Star）の静かな光彩 */}
                   <AnimatePresence>
                     {showStarAnim && (
                       <motion.div
@@ -328,7 +332,7 @@ function ZineViewerContent() {
                   </a>
                 </motion.div>
 
-                {/* 奥付 */}
+                {/* 奥付・タイポグラフィ */}
                 <div className="mt-4 pt-3 border-t border-zinc-800/80 flex justify-between items-end gap-4 z-10">
                   <div className="space-y-0.5 max-w-[70%]">
                     <div className="flex items-center gap-2">
@@ -366,7 +370,7 @@ function ZineViewerContent() {
         )}
       </div>
 
-      {/* 画面下部フッター（z-[999] で固定） */}
+      {/* 画面下部フッター（最前面固定） */}
       <footer className="fixed bottom-0 inset-x-0 h-16 z-[999] bg-[#050507]/95 backdrop-blur-md border-t border-zinc-900/90 px-6 flex items-center justify-between font-mono text-xs max-w-xl mx-auto pointer-events-auto">
         <button
           type="button"

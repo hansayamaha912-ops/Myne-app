@@ -13,18 +13,26 @@ export default function BookshelfPage() {
   const [zines, setZines] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // スプラッシュ画面（リロード時にも必ず1.3秒表示）
-  const [showSplash, setShowSplash] = useState(true);
+  // セッションストレージで「初訪問時だけ」スプラッシュを出す（SHELFから戻った時は出さない）
+  const [showSplash, setShowSplash] = useState(false);
 
   // 本を机の中央に持ってきた状態
   const [selectedZine, setSelectedZine] = useState<any | null>(null);
   const [isOpening, setIsOpening] = useState(false);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setShowSplash(false);
-    }, 1300);
+    if (typeof window !== 'undefined') {
+      const hasSeen = sessionStorage.getItem('myne_splash_seen');
+      if (!hasSeen) {
+        setShowSplash(true);
+        sessionStorage.setItem('myne_splash_seen', 'true');
+        const timer = setTimeout(() => setShowSplash(false), 1300);
+        return () => clearTimeout(timer);
+      }
+    }
+  }, []);
 
+  useEffect(() => {
     const fetchZines = async () => {
       try {
         const { data: zineList, error: zineError } = await supabase
@@ -60,7 +68,6 @@ export default function BookshelfPage() {
     };
 
     fetchZines();
-    return () => clearTimeout(timer);
   }, []);
 
   const handleSelectBook = (zine: any) => {
@@ -72,10 +79,10 @@ export default function BookshelfPage() {
     if (isOpening || !selectedZine) return;
     setIsOpening(true);
 
-    // 1.6秒かけて表紙が開ききったところで遷移
+    // 1.6秒かけて表紙が開ききったところでページ遷移
     setTimeout(() => {
-      window.location.href = `/zine/${selectedZine.id}`;
-    }, 1600);
+      router.push(`/zine/${selectedZine.id}`);
+    }, 1550);
   };
 
   const handleCloseModal = () => {
@@ -144,43 +151,46 @@ export default function BookshelfPage() {
               {/* 背表紙 */}
               <div className="absolute -left-3 inset-y-1.5 w-3 bg-[#111114] border-l border-zinc-800 rounded-l-md shadow-2xl z-0" />
 
-              {/* 中の1ページ目：isOpeningがtrueになるまで完全非表示にしてチラ見えを根絶 */}
-              <div
-                className={`relative w-full h-full bg-[#0f0f13] rounded-r-xl rounded-l-sm p-6 md:p-8 shadow-[25px_30px_70px_rgba(0,0,0,0.98)] flex flex-col justify-between border border-zinc-800/90 z-10 overflow-hidden transition-opacity duration-200 ${
-                  isOpening ? 'opacity-100' : 'opacity-0'
-                }`}
-              >
+              {/* 中の1ページ目（isOpeningがtrueになるまでDOM描画せず、白紙・完全暗黒にしてチラ見えを完全に防ぐ） */}
+              <div className="relative w-full h-full bg-[#0f0f13] rounded-r-xl rounded-l-sm p-6 md:p-8 shadow-[25px_30px_70px_rgba(0,0,0,0.98)] flex flex-col justify-between border border-zinc-800/90 z-10 overflow-hidden">
                 <div className="absolute left-0 inset-y-0 w-8 bg-gradient-to-r from-black/80 to-transparent pointer-events-none" />
 
-                <div className="relative flex-1 flex items-center justify-center bg-[#ffffff] rounded-lg p-3 md:p-4 shadow-[0_10px_35px_rgba(0,0,0,0.8)] border border-zinc-200/20">
-                  {selectedZine.firstPost?.media_url && selectedZine.firstPost?.media_type === 'image' && (
-                    <div className="relative flex items-center justify-center max-h-full max-w-full">
-                      <img
-                        src={selectedZine.firstPost.media_url}
-                        alt=""
-                        className="max-h-full max-w-full object-contain rounded-[2px] shadow-[0_2px_12px_rgba(0,0,0,0.06)]"
-                      />
-                      <div className="absolute inset-0 ring-1 ring-black/[0.04]" />
+                {isOpening ? (
+                  <>
+                    <div className="relative flex-1 flex items-center justify-center bg-[#ffffff] rounded-lg p-3 md:p-4 shadow-[0_10px_35px_rgba(0,0,0,0.8)] border border-zinc-200/20">
+                      {selectedZine.firstPost?.media_url && selectedZine.firstPost?.media_type === 'image' && (
+                        <div className="relative flex items-center justify-center max-h-full max-w-full">
+                          <img
+                            src={selectedZine.firstPost.media_url}
+                            alt=""
+                            className="max-h-full max-w-full object-contain rounded-[2px] shadow-[0_2px_12px_rgba(0,0,0,0.06)]"
+                          />
+                          <div className="absolute inset-0 ring-1 ring-black/[0.04]" />
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
 
-                <div className="mt-5 pt-4 border-t border-zinc-800/80 flex justify-between items-end">
-                  <div className="space-y-1">
-                    <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest block">
-                      NO. 01
-                    </span>
-                    <h3 className="text-base font-semibold text-zinc-100 truncate">
-                      {selectedZine.firstPost?.title || selectedZine.title}
-                    </h3>
-                  </div>
-                  <span className="text-xs font-semibold text-zinc-300 font-mono">
-                    {selectedZine.firstPost?.author_name || 'ANONYMOUS'}
-                  </span>
-                </div>
+                    <div className="mt-5 pt-4 border-t border-zinc-800/80 flex justify-between items-end">
+                      <div className="space-y-1">
+                        <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest block">
+                          NO. 01
+                        </span>
+                        <h3 className="text-base font-semibold text-zinc-100 truncate">
+                          {selectedZine.firstPost?.title || selectedZine.title}
+                        </h3>
+                      </div>
+                      <span className="text-xs font-semibold text-zinc-300 font-mono">
+                        {selectedZine.firstPost?.author_name || 'ANONYMOUS'}
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  /* 開く前はマットな無地の黒装丁（中身の透けを100%防止） */
+                  <div className="w-full h-full bg-[#0f0f13]" />
+                )}
               </div>
 
-              {/* 表紙カバー：完全不透明の背景色で下層を密封 */}
+              {/* 表紙カバー：一切透過させない漆黒のソリッド装丁（bg-[#131317]） */}
               <motion.div
                 initial={{ rotateY: 0 }}
                 animate={{ rotateY: isOpening ? -140 : 0 }}
@@ -192,38 +202,29 @@ export default function BookshelfPage() {
                   transformOrigin: 'left center',
                   transformStyle: 'preserve-3d',
                 }}
-                className="absolute inset-0 bg-[#141418] border border-zinc-700 rounded-r-xl rounded-l-sm p-6 md:p-8 flex flex-col justify-between shadow-[25px_30px_70px_rgba(0,0,0,0.98)] z-30 overflow-hidden"
+                className="absolute inset-0 bg-[#131317] border border-zinc-700/80 rounded-r-xl rounded-l-sm p-6 md:p-8 flex flex-col justify-between shadow-[25px_30px_70px_rgba(0,0,0,0.98)] z-30 overflow-hidden"
               >
-                {/* 1枚目作品のカバーアート */}
-                {selectedZine.firstPost?.media_url && (
-                  <div className="absolute inset-0 z-0 opacity-40 pointer-events-none">
-                    <img
-                      src={selectedZine.firstPost.media_url}
-                      alt=""
-                      className="w-full h-full object-cover filter grayscale contrast-125"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#141418] via-[#141418]/70 to-transparent" />
-                  </div>
-                )}
+                {/* 表紙の質感グラデーション（透過させず黒の上に直接ブレンド） */}
+                <div className="absolute inset-0 bg-gradient-to-tr from-black via-[#131317] to-zinc-900/40 pointer-events-none" />
 
                 <div className="relative z-10 flex justify-between items-start">
-                  <span className="text-[10px] font-mono tracking-widest text-zinc-400 uppercase bg-black/80 px-2 py-0.5 rounded border border-zinc-800">
+                  <span className="text-[10px] font-mono tracking-widest text-zinc-400 uppercase bg-black px-2.5 py-1 rounded border border-zinc-800">
                     {selectedZine.region}
                   </span>
                   {!isOpening && (
-                    <span className="text-[10px] font-mono text-zinc-300 animate-pulse bg-zinc-900/90 px-2.5 py-1 rounded-full border border-zinc-700">
+                    <span className="text-[10px] font-mono text-zinc-300 animate-pulse bg-zinc-900 px-3 py-1 rounded-full border border-zinc-700">
                       TAP TO OPEN →
                     </span>
                   )}
                 </div>
 
                 <div className="relative z-10 space-y-2 pt-6">
-                  <div className="text-[10px] font-mono tracking-widest text-amber-400/90 flex items-center gap-1">
+                  <div className="text-[10px] font-mono tracking-widest text-amber-400 flex items-center gap-1">
                     <Star size={10} className="fill-amber-400" />
                     <span>WEEK {selectedZine.issue_week.toString().padStart(2, '0')} / {selectedZine.issue_year}</span>
                   </div>
                   <h3 className="text-xl font-medium text-zinc-100">{selectedZine.title}</h3>
-                  <p className="text-xs text-zinc-400 font-mono">
+                  <p className="text-xs text-zinc-500 font-mono">
                     {selectedZine.posts?.length || 0} FRAGMENTS INSIDE
                   </p>
                 </div>
@@ -311,7 +312,7 @@ export default function BookshelfPage() {
                         <div className="absolute -left-1 inset-y-0 w-1.5 bg-zinc-800 border-r border-zinc-700/50 pointer-events-none z-10" />
 
                         {coverImage ? (
-                          <div className="absolute inset-0 z-0 opacity-30 group-hover:opacity-45 transition-opacity duration-500 overflow-hidden">
+                          <div className="absolute inset-0 z-0 opacity-20 group-hover:opacity-35 transition-opacity duration-500 overflow-hidden">
                             <img
                               src={coverImage}
                               alt=""
