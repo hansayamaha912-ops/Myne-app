@@ -1,14 +1,14 @@
 'use client';
 
 import { Suspense, useEffect, useState, useRef } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { createClient } from '../../../src/lib/supabase';
 import { motion, AnimatePresence, type Variants, type PanInfo } from 'framer-motion';
-import { ChevronLeft, ChevronRight, Plus, Loader2, Maximize2, Star } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Loader2, Maximize2, Star, ArrowLeft } from 'lucide-react';
+import Link from 'next/link';
 
 function ZineViewerContent() {
   const { id } = useParams();
-  const router = useRouter();
   const supabase = createClient();
 
   const [zine, setZine] = useState<any>(null);
@@ -17,7 +17,7 @@ function ZineViewerContent() {
   const [direction, setDirection] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  // スター管理
+  // スター（いいね）
   const [clientId, setClientId] = useState<string>('');
   const [likedPosts, setLikedPosts] = useState<{ [postId: string]: boolean }>({});
   const [isBreathing, setIsBreathing] = useState(false);
@@ -42,6 +42,7 @@ function ZineViewerContent() {
           .eq('id', id)
           .single();
 
+        // 投稿日時が古い順（1枚目から順にページ化）で確実に取得
         const { data: postsData } = await supabase
           .from('posts')
           .select('*')
@@ -139,7 +140,6 @@ function ZineViewerContent() {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'ArrowRight') nextSlide();
       if (e.key === 'ArrowLeft') prevSlide();
-      if (e.key === 'Escape') router.push('/');
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
@@ -183,42 +183,40 @@ function ZineViewerContent() {
   };
 
   return (
-    <main className="min-h-screen bg-[#050507] text-zinc-100 flex flex-col justify-between p-4 md:p-6 select-none overflow-hidden relative">
-      {/* 上部ヘッダー（最前面 z-50） */}
-      <header className="flex justify-between items-center max-w-5xl w-full mx-auto pb-4 border-b border-zinc-900/90 relative z-50">
-        <button
-          type="button"
-          onClick={() => router.push('/')}
-          className="text-xs font-mono tracking-widest text-zinc-400 hover:text-white transition cursor-pointer flex items-center gap-1.5 py-1 px-2 rounded hover:bg-zinc-900/80"
+    <main className="h-screen w-screen bg-[#050507] text-zinc-100 flex flex-col justify-center items-center select-none overflow-hidden relative">
+      {/* ★画面上部に絶対固定するヘッダー（絶対に消えない）★ */}
+      <header className="fixed top-0 inset-x-0 h-16 z-50 bg-[#050507]/90 backdrop-blur-md border-b border-zinc-900/90 px-6 flex items-center justify-between">
+        <Link
+          href="/"
+          className="text-xs font-mono tracking-widest text-zinc-400 hover:text-white transition flex items-center gap-1.5 py-2 px-3 rounded hover:bg-zinc-900"
         >
-          ← SHELF
-        </button>
+          <ArrowLeft size={14} /> SHELF
+        </Link>
 
-        <div className="text-center font-mono pointer-events-none">
-          <div className="text-xs uppercase tracking-widest text-zinc-300 font-semibold">{zine?.title}</div>
-          <div className="text-[10px] text-zinc-600 tracking-wider">
+        <div className="text-center font-mono">
+          <div className="text-xs uppercase tracking-widest text-zinc-200 font-semibold">{zine?.title}</div>
+          <div className="text-[10px] text-zinc-500 tracking-wider">
             PAGE {posts.length > 0 ? currentIndex + 1 : 0} / {posts.length}
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => router.push('/submit')}
-          className="inline-flex items-center gap-1 text-xs px-3 py-1.5 bg-zinc-100 text-zinc-900 rounded font-medium hover:bg-white transition cursor-pointer"
+        <Link
+          href="/submit"
+          className="inline-flex items-center gap-1 text-xs px-3.5 py-1.5 bg-zinc-100 text-zinc-900 rounded font-medium hover:bg-white transition"
         >
           <Plus size={13} /> 寄稿する
-        </button>
+        </Link>
       </header>
 
-      {/* 本の立体ステージ */}
-      <div className="flex-1 flex items-center justify-center relative w-full max-w-3xl mx-auto py-6 [perspective:2200px] z-10">
-        <div className="absolute inset-x-8 bottom-4 h-14 bg-black/95 blur-2xl rounded-[100%] pointer-events-none" />
+      {/* 本の立体ステージ（画面の中央に収まるサイズに制限） */}
+      <div className="relative w-full max-w-xl aspect-[3/4] max-h-[64vh] flex items-center justify-center [perspective:2200px] z-10 my-auto">
+        <div className="absolute inset-x-8 -bottom-6 h-12 bg-black/95 blur-2xl rounded-[100%] pointer-events-none" />
 
         {posts.length === 0 ? (
           <div className="text-center text-zinc-600 font-mono text-xs">まだ作品が収録されていません</div>
         ) : (
-          <div className="relative w-full max-w-xl aspect-[3/4] max-h-[72vh] flex items-center justify-center">
-            {/* 本の背表紙・厚み */}
+          <div className="relative w-full h-full flex items-center justify-center">
+            {/* 本の背表紙 */}
             <div className="absolute -left-3 inset-y-1.5 w-3 bg-[#111114] border-l border-zinc-800 rounded-l-md shadow-2xl z-0" />
             <div className="absolute -left-1.5 inset-y-0.5 w-2 bg-[#18181c] z-0" />
 
@@ -234,7 +232,7 @@ function ZineViewerContent() {
                 dragConstraints={{ left: 0, right: 0 }}
                 dragElastic={0.2}
                 onDragEnd={handleDragEnd}
-                className="relative w-full h-full bg-[#0f0f13] text-zinc-100 rounded-r-xl rounded-l-sm p-6 md:p-8 shadow-[25px_30px_70px_rgba(0,0,0,0.98)] flex flex-col justify-between cursor-grab active:cursor-grabbing overflow-hidden border border-zinc-800/90"
+                className="relative w-full h-full bg-[#0f0f13] text-zinc-100 rounded-r-xl rounded-l-sm p-5 md:p-7 shadow-[25px_30px_70px_rgba(0,0,0,0.98)] flex flex-col justify-between cursor-grab active:cursor-grabbing overflow-hidden border border-zinc-800/90"
                 style={{
                   transformStyle: 'preserve-3d',
                   backfaceVisibility: 'hidden',
@@ -264,7 +262,7 @@ function ZineViewerContent() {
                     times: [0, 0.35, 0.55, 1],
                     ease: ['easeOut', 'linear', 'easeInOut'],
                   }}
-                  className="relative flex-1 flex items-center justify-center bg-[#ffffff] rounded-lg overflow-hidden p-3 md:p-4 border border-zinc-200/20 group z-0 cursor-pointer"
+                  className="relative flex-1 flex items-center justify-center bg-[#ffffff] rounded-lg overflow-hidden p-3 border border-zinc-200/20 group z-0 cursor-pointer"
                 >
                   <div className="relative w-full h-full flex items-center justify-center overflow-hidden rounded bg-[#ffffff]">
                     {currentPost.media_type === 'image' && (
@@ -325,15 +323,15 @@ function ZineViewerContent() {
                     href={currentPost.media_url}
                     target="_blank"
                     rel="noreferrer"
-                    className="absolute top-4 right-4 p-1.5 rounded-lg bg-black/60 hover:bg-black text-white shadow backdrop-blur opacity-0 group-hover:opacity-100 transition z-20"
+                    className="absolute top-3 right-3 p-1.5 rounded-lg bg-black/60 hover:bg-black text-white shadow backdrop-blur opacity-0 group-hover:opacity-100 transition z-20"
                   >
                     <Maximize2 size={13} />
                   </a>
                 </motion.div>
 
                 {/* 奥付・タイポグラフィ */}
-                <div className="mt-5 pt-4 border-t border-zinc-800/80 flex justify-between items-end gap-4 z-10">
-                  <div className="space-y-1 max-w-[70%]">
+                <div className="mt-4 pt-3 border-t border-zinc-800/80 flex justify-between items-end gap-4 z-10">
+                  <div className="space-y-0.5 max-w-[70%]">
                     <div className="flex items-center gap-2">
                       <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest block">
                         NO. {(currentIndex + 1).toString().padStart(2, '0')}
@@ -344,11 +342,11 @@ function ZineViewerContent() {
                         </span>
                       )}
                     </div>
-                    <h2 className="text-base font-semibold tracking-wide text-zinc-100 truncate">
+                    <h2 className="text-sm font-semibold tracking-wide text-zinc-100 truncate">
                       {currentPost.title}
                     </h2>
                     {currentPost.caption && (
-                      <p className="text-xs text-zinc-400 line-clamp-2 leading-relaxed font-sans">
+                      <p className="text-xs text-zinc-400 line-clamp-1 font-sans">
                         {currentPost.caption}
                       </p>
                     )}
@@ -369,34 +367,29 @@ function ZineViewerContent() {
         )}
       </div>
 
-      {/* ナビゲーションフッター（z-50） */}
-      <footer className="flex flex-col items-center gap-2 max-w-xs w-full mx-auto pt-2 relative z-50 font-mono text-xs">
-        <div className="flex justify-between items-center w-full">
-          <button
-            type="button"
-            onClick={prevSlide}
-            disabled={currentIndex === 0}
-            className="px-4 py-2 rounded-lg bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 hover:border-zinc-700 disabled:opacity-20 transition flex items-center gap-1.5 text-zinc-300 cursor-pointer"
-          >
-            <ChevronLeft size={15} /> PREV
-          </button>
+      {/* ★画面下部に絶対固定するフッター（絶対に消えない）★ */}
+      <footer className="fixed bottom-0 inset-x-0 h-16 z-50 bg-[#050507]/90 backdrop-blur-md border-t border-zinc-900/90 px-6 flex items-center justify-between font-mono text-xs max-w-xl mx-auto">
+        <button
+          type="button"
+          onClick={prevSlide}
+          disabled={currentIndex === 0}
+          className="px-4 py-2 rounded-lg bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 hover:border-zinc-700 disabled:opacity-20 transition flex items-center gap-1.5 text-zinc-300 cursor-pointer"
+        >
+          <ChevronLeft size={15} /> PREV
+        </button>
 
-          <span className="text-zinc-600 text-[11px] tracking-widest">
-            {currentIndex + 1} / {posts.length || 1}
-          </span>
+        <span className="text-zinc-500 text-[11px] tracking-widest">
+          {currentIndex + 1} / {posts.length || 1}
+        </span>
 
-          <button
-            type="button"
-            onClick={nextSlide}
-            disabled={currentIndex >= posts.length - 1}
-            className="px-4 py-2 rounded-lg bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 hover:border-zinc-700 disabled:opacity-20 transition flex items-center gap-1.5 text-zinc-300 cursor-pointer"
-          >
-            NEXT <ChevronRight size={15} />
-          </button>
-        </div>
-        <p className="text-[10px] text-zinc-600">
-          ダブルタップで星を捧げる（数字は非公開 / 1週間後に作者へ）
-        </p>
+        <button
+          type="button"
+          onClick={nextSlide}
+          disabled={currentIndex >= posts.length - 1}
+          className="px-4 py-2 rounded-lg bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 hover:border-zinc-700 disabled:opacity-20 transition flex items-center gap-1.5 text-zinc-300 cursor-pointer"
+        >
+          NEXT <ChevronRight size={15} />
+        </button>
       </footer>
     </main>
   );
