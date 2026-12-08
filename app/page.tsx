@@ -52,13 +52,12 @@ export default function BookshelfPage() {
     return () => clearTimeout(timer);
   }, []);
 
-  // 本をクリックした時の開本演出シーケンス（じっくり1.4秒の開本体験）
+  // 本をクリックした時の開本演出シーケンス（中央配置 0.7秒 ＋ 開本 1.6秒 = 計 2.3秒）
   const handleOpenBook = (zine: any) => {
     setOpeningZine(zine);
-    // 表紙が完全に開ききり、中の作品が静かに手前に収まった絶妙なタイミングで遷移
     setTimeout(() => {
       router.push(`/zine/${zine.id}`);
-    }, 1400);
+    }, 2350);
   };
 
   return (
@@ -89,28 +88,31 @@ export default function BookshelfPage() {
         )}
       </AnimatePresence>
 
-      {/* 2. 本を開くインタラクション・オーバーレイ（重厚な開本シネマティック） */}
+      {/* 2. 本を開くインタラクション・オーバーレイ（画面中央真ん中に持ってきて1.6秒で開く） */}
       <AnimatePresence>
         {openingZine && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.6 }}
-            className="fixed inset-0 z-40 bg-[#060608]/95 backdrop-blur-md flex items-center justify-center [perspective:2400px] pointer-events-none"
+            transition={{ duration: 0.5 }}
+            className="fixed inset-0 z-40 bg-[#050507]/95 backdrop-blur-md flex items-center justify-center [perspective:2600px] pointer-events-none"
           >
-            {/* 本の立体ユニット全体 */}
+            {/* 画面中央真ん中にゆっくり吸い寄せて配置する親コンテナ */}
             <motion.div
-              initial={{ scale: 0.86, y: 35 }}
-              animate={{ scale: 1, y: 0 }}
-              transition={{ duration: 1.35, ease: [0.16, 1, 0.3, 1] }}
+              initial={{ scale: 0.75, y: 50, opacity: 0.4 }}
+              animate={{ scale: 1, y: 0, opacity: 1 }}
+              transition={{
+                duration: 0.7,
+                ease: [0.16, 1, 0.3, 1], // 中央にピタッと吸い寄せられるイージング
+              }}
               className="relative w-full max-w-xl aspect-[3/4] max-h-[72vh] flex items-center justify-center"
             >
               {/* 本の背表紙・厚み */}
               <div className="absolute -left-3 inset-y-1.5 w-3 bg-[#111114] border-l border-zinc-800 rounded-l-md shadow-2xl z-0" />
 
               {/* 開かれた後の1ページ目（内側：白枠と最初の作品） */}
-              <div className="relative w-full h-full bg-[#0f0f13] rounded-r-xl rounded-l-sm p-6 md:p-8 shadow-[25px_30px_70px_rgba(0,0,0,0.98)] flex flex-col justify-between border border-zinc-800/90 z-10 overflow-hidden">
+              <div className="relative w-full h-full bg-[#0f0f13] rounded-r-xl rounded-l-sm p-6 md:p-8 shadow-[30px_35px_80px_rgba(0,0,0,0.98)] flex flex-col justify-between border border-zinc-800/90 z-10 overflow-hidden">
                 <div className="absolute left-0 inset-y-0 w-8 bg-gradient-to-r from-black/80 to-transparent pointer-events-none" />
 
                 {/* 白いマット枠 */}
@@ -142,13 +144,14 @@ export default function BookshelfPage() {
                 </div>
               </div>
 
-              {/* 表紙カバー（1.3秒かけてゆっくり重厚にペラリと開く） */}
+              {/* 表紙カバー：中央配置完了（0.7s待機）後に 1.6秒 かけてゆっくりとペラッと開く */}
               <motion.div
                 initial={{ rotateY: 0 }}
                 animate={{ rotateY: -125 }}
                 transition={{
-                  duration: 1.3,
-                  ease: [0.22, 1, 0.36, 1], // 優雅で重厚な減速カーブ
+                  delay: 0.7, // 中央に到着してからめくり開始
+                  duration: 1.6, // 1.6秒かけてじっくり開く
+                  ease: [0.25, 1, 0.4, 1], // 指先で紙を重厚に翻す自然なイージング
                 }}
                 style={{
                   transformOrigin: 'left center',
