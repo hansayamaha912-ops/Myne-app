@@ -242,14 +242,18 @@ function ZineViewerContent() {
                   onClick={handleArtClick}
                   className="relative flex-1 flex items-center justify-center bg-[#ffffff] rounded-lg overflow-hidden p-3 md:p-4 shadow-[0_10px_35px_rgba(0,0,0,0.8)] border border-zinc-200/20 group z-0 transition-transform duration-300"
                 >
-                  {/* 作品表示エリア（内枠の白の中にきれいに収める） */}
-                  <div className="relative w-full h-full flex items-center justify-center overflow-hidden rounded bg-[#f4f4f5]">
+                  {/* 作品表示エリア（背景色を白にし、内側にうっすらシャドウを重ねてエッジを溶け込ませる） */}
+                  <div className="relative w-full h-full flex items-center justify-center overflow-hidden rounded bg-[#ffffff]">
                     {currentPost.media_type === 'image' && (
-                      <img
-                        src={currentPost.media_url}
-                        alt={currentPost.title}
-                        className="max-h-full max-w-full object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.12)] pointer-events-none"
-                      />
+                      <div className="relative flex items-center justify-center max-h-full max-w-full">
+                        <img
+                          src={currentPost.media_url}
+                          alt={currentPost.title}
+                          className="max-h-full max-w-full object-contain rounded-[2px] shadow-[0_2px_12px_rgba(0,0,0,0.06)] pointer-events-none"
+                        />
+                        {/* エッジの段差・余白の色差をふんわりぼかす微細なインナーシャドウマスク */}
+                        <div className="absolute inset-0 rounded-[2px] ring-1 ring-black/[0.04] pointer-events-none" />
+                      </div>
                     )}
                     {currentPost.media_type === 'video' && (
                       <video
