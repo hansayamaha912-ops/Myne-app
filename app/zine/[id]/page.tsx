@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState, useRef } from 'react';
 import { useParams } from 'next/navigation';
 import { createClient } from '../../../src/lib/supabase';
 import { motion, AnimatePresence, type Variants, type PanInfo } from 'framer-motion';
-import { ChevronLeft, ChevronRight, Plus, Loader2, Maximize2, Heart } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Loader2, Maximize2, Sparkles, Star } from 'lucide-react';
 import Link from 'next/link';
 
 function ZineViewerContent() {
@@ -17,11 +17,11 @@ function ZineViewerContent() {
   const [direction, setDirection] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  // いいね管理
+  // スター（いいね）管理
   const [clientId, setClientId] = useState<string>('');
   const [likedPosts, setLikedPosts] = useState<{ [postId: string]: boolean }>({});
   const [isBreathing, setIsBreathing] = useState(false);
-  const [showHeartGlow, setShowHeartGlow] = useState(false);
+  const [showStarAnim, setShowStarAnim] = useState(false);
   const lastTapRef = useRef<number>(0);
 
   useEffect(() => {
@@ -79,7 +79,7 @@ function ZineViewerContent() {
   const currentPost = posts[currentIndex];
   const isLiked = currentPost ? !!likedPosts[currentPost.id] : false;
 
-  // いいねトグル & 呼吸バウンス・ハート発火
+  // 呼吸のリズムでトグルする
   const toggleLike = async () => {
     if (!currentPost || !clientId) return;
     const postId = currentPost.id;
@@ -87,15 +87,13 @@ function ZineViewerContent() {
 
     setLikedPosts((prev) => ({ ...prev, [postId]: nextState }));
 
-    // 呼吸バウンス（吸って吐くリズム）を発火
+    // 吸う・溜める・吐き出すの呼吸シーケンス (合計約 900ms)
     setIsBreathing(true);
-    setTimeout(() => setIsBreathing(false), 700);
-
-    // いいねした時だけ、一瞬のハート光彩をフェードイン・アウト
     if (nextState) {
-      setShowHeartGlow(true);
-      setTimeout(() => setShowHeartGlow(false), 650);
+      setShowStarAnim(true);
+      setTimeout(() => setShowStarAnim(false), 900);
     }
+    setTimeout(() => setIsBreathing(false), 950);
 
     try {
       if (nextState) {
@@ -104,11 +102,10 @@ function ZineViewerContent() {
         await supabase.from('post_likes').delete().eq('post_id', postId).eq('client_id', clientId);
       }
     } catch (e) {
-      console.error('Like toggle error', e);
+      console.error('Star toggle error', e);
     }
   };
 
-  // ダブルタップ / クリック判定
   const handleArtClick = () => {
     const now = Date.now();
     const DOUBLE_TAP_DELAY = 300;
@@ -243,27 +240,27 @@ function ZineViewerContent() {
                 {/* 綴じ目の影 */}
                 <div className="absolute left-0 inset-y-0 w-8 bg-gradient-to-r from-black/80 via-black/30 to-transparent pointer-events-none z-10" />
 
-                {/* 白いマット枠 & 作品（吸う・溜め・吐く 呼吸アニメーション） */}
+                {/* 白いマット枠 & 作品（息を吸って・止めて・吐き出す呼吸アニメーション） */}
                 <motion.div
                   onClick={handleArtClick}
                   animate={
                     isBreathing
                       ? {
-                          scale: [1, 1.14, 1.11, 1], // 吸う(1.14) -> わずかな間(1.11) -> 吐く(1)
-                          z: [0, 50, 40, 0],
+                          scale: [1, 1.14, 1.14, 1], // 吸う(1.14) -> 一拍キープ -> 吐き出して戻る(1)
+                          z: [0, 48, 48, 0],
                           boxShadow: [
                             '0 10px 35px rgba(0,0,0,0.8)',
-                            '0 25px 60px rgba(0,0,0,0.95)',
-                            '0 20px 50px rgba(0,0,0,0.9)',
+                            '0 24px 50px rgba(0,0,0,0.95)',
+                            '0 24px 50px rgba(0,0,0,0.95)',
                             '0 10px 35px rgba(0,0,0,0.8)',
                           ],
                         }
-                      : { scale: 1, z: 0, boxShadow: '0 10px 35px rgba(0,0,0,0.8)' }
+                      : { scale: 1, z: 0 }
                   }
                   transition={{
-                    duration: 0.65,
-                    times: [0, 0.35, 0.55, 1],
-                    ease: ['easeOut', 'easeInOut', 'easeInOut'],
+                    duration: 0.9,
+                    times: [0, 0.35, 0.55, 1], // 吸う35% -> 静止20% -> 吐く45%
+                    ease: ['easeOut', 'linear', 'easeInOut'],
                   }}
                   className="relative flex-1 flex items-center justify-center bg-[#ffffff] rounded-lg overflow-hidden p-3 md:p-4 border border-zinc-200/20 group z-0 cursor-pointer"
                 >
@@ -305,18 +302,20 @@ function ZineViewerContent() {
                     )}
                   </div>
 
-                  {/* 一瞬だけ浮かび上がって消えるハートの残像光彩 */}
+                  {/* 静かに湧き出る「星（Star）」のエフェクト */}
                   <AnimatePresence>
-                    {showHeartGlow && (
+                    {showStarAnim && (
                       <motion.div
-                        initial={{ opacity: 0, scale: 0.6 }}
-                        animate={{ opacity: 0.85, scale: 1.25 }}
-                        exit={{ opacity: 0, scale: 1.6 }}
-                        transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+                        initial={{ scale: 0.3, opacity: 0, rotate: -25 }}
+                        animate={{ scale: [0.3, 1.2, 1], opacity: [0, 0.95, 0], rotate: 0 }}
+                        exit={{ opacity: 0, scale: 1.1 }}
+                        transition={{ duration: 0.85, ease: 'easeOut' }}
                         className="absolute inset-0 flex items-center justify-center pointer-events-none z-30"
                       >
-                        <div className="p-4 rounded-full bg-black/40 backdrop-blur-md shadow-2xl border border-white/20 flex items-center justify-center">
-                          <Heart className="w-10 h-10 text-rose-500 fill-rose-500 drop-shadow-[0_0_16px_rgba(244,63,94,0.8)]" />
+                        <div className="relative flex items-center justify-center">
+                          {/* 背面の微細な星の光彩 */}
+                          <div className="absolute w-28 h-28 bg-amber-200/30 rounded-full blur-xl" />
+                          <Star className="w-16 h-16 text-amber-300 fill-amber-300 drop-shadow-[0_4px_16px_rgba(251,191,36,0.6)]" />
                         </div>
                       </motion.div>
                     )}
@@ -332,12 +331,19 @@ function ZineViewerContent() {
                   </a>
                 </motion.div>
 
-                {/* 奥付・タイポグラフィ */}
+                {/* 奥付・タイポグラフィ（星が灯ったサインを極小ドット/アイコンでそっと通知） */}
                 <div className="mt-5 pt-4 border-t border-zinc-800/80 flex justify-between items-end gap-4 z-10">
                   <div className="space-y-1 max-w-[70%]">
-                    <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest block">
-                      NO. {(currentIndex + 1).toString().padStart(2, '0')}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest block">
+                        NO. {(currentIndex + 1).toString().padStart(2, '0')}
+                      </span>
+                      {isLiked && (
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-mono text-amber-400/90 tracking-wider">
+                          <Star size={10} className="fill-amber-400" /> STARRED
+                        </span>
+                      )}
+                    </div>
                     <h2 className="text-base font-semibold tracking-wide text-zinc-100 truncate">
                       {currentPost.title}
                     </h2>
@@ -387,7 +393,7 @@ function ZineViewerContent() {
           </button>
         </div>
         <p className="text-[10px] text-zinc-600">
-          作品をダブルタップでリアクション（数字は非公開 / 1週間後に作者へ）
+          ダブルタップで星を捧げる（数字は非公開 / 1週間後に作者へ）
         </p>
       </footer>
     </main>
