@@ -12,6 +12,7 @@ import {
   Music,
   Box,
   X,
+  Check,
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -35,6 +36,7 @@ export default function SubmitPage() {
   // 音声用のジャケ写（任意）
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [coverPreviewUrl, setCoverPreviewUrl] = useState<string | null>(null);
+  const [isCoverDragging, setIsCoverDragging] = useState(false);
 
   const [isDragging, setIsDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -113,7 +115,13 @@ export default function SubmitPage() {
   };
 
   const handleCoverProcess = (selectedCover: File) => {
-    if (!selectedCover.type.startsWith('image/')) return;
+    const isImage =
+      selectedCover.type.startsWith('image/') ||
+      /\.(jpg|jpeg|png|webp|gif|avif)$/i.test(selectedCover.name);
+    if (!isImage) {
+      alert('ジャケ写には画像ファイル（PNG, JPG, WebPなど）を選択してください');
+      return;
+    }
     setCoverFile(selectedCover);
     setCoverPreviewUrl(URL.createObjectURL(selectedCover));
   };
@@ -144,6 +152,15 @@ export default function SubmitPage() {
   const handleCoverChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
       handleCoverProcess(e.target.files[0]);
+    }
+  };
+
+  const handleCoverDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsCoverDragging(false);
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      handleCoverProcess(e.dataTransfer.files[0]);
     }
   };
 
@@ -193,7 +210,7 @@ export default function SubmitPage() {
       const mediaUrl = publicUrlData.publicUrl;
       let coverUrl: string | null = null;
 
-      // 2. 音声かつジャケ写がある場合は同じ contributions/ フォルダへ確実に保存
+      // 2. 音声かつジャケ写がある場合は追加アップロード
       if (mediaType === 'audio' && coverFile) {
         setUploadProgress(60);
         const coverExt = coverFile.name.split('.').pop() || 'jpg';
@@ -401,15 +418,34 @@ export default function SubmitPage() {
                 transition={{ duration: 0.3 }}
                 className="overflow-hidden"
               >
-                <div className="p-4 rounded-xl border border-zinc-800/90 bg-[#0b0b0e] space-y-3">
+                <div
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setIsCoverDragging(true);
+                  }}
+                  onDragLeave={() => setIsCoverDragging(false)}
+                  onDrop={handleCoverDrop}
+                  className={`p-4 rounded-xl border transition space-y-3 ${
+                    isCoverDragging
+                      ? 'border-amber-400 bg-amber-950/20'
+                      : 'border-zinc-800/90 bg-[#0b0b0e]'
+                  }`}
+                >
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-mono text-zinc-300 uppercase tracking-wider flex items-center gap-1.5">
                       <ImageIcon size={13} className="text-amber-400" />
                       <span>JACKET COVER ART / ジャケ写（任意）</span>
                     </label>
-                    <span className="text-[10px] font-mono text-zinc-500">
-                      未設定の場合は黒レコード盤のみ
-                    </span>
+                    {coverPreviewUrl ? (
+                      <span className="text-[10px] font-mono text-emerald-400 flex items-center gap-1">
+                        <Check size={11} /> READY TO UPLOAD
+                      </span>
+                    ) : (
+                      <span className="text-[10px] font-mono text-zinc-500">
+                        未設定の場合は黒レコード盤のみ
+                      </span>
+                    )}
                   </div>
 
                   <input
@@ -447,10 +483,10 @@ export default function SubmitPage() {
                     <button
                       type="button"
                       onClick={() => coverInputRef.current?.click()}
-                      className="w-full py-3 px-4 rounded-lg border border-dashed border-zinc-800 hover:border-zinc-600 bg-[#0f0f13] text-xs font-mono text-zinc-400 hover:text-zinc-200 transition flex items-center justify-center gap-2 cursor-pointer"
+                      className="w-full py-3.5 px-4 rounded-lg border border-dashed border-zinc-800 hover:border-zinc-600 bg-[#0f0f13] text-xs font-mono text-zinc-400 hover:text-zinc-200 transition flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <ImageIcon size={14} />
-                      <span>音源に合わせたジャケット画像を追加する</span>
+                      <span>ジャケット画像をドロップ、またはクリックして追加</span>
                     </button>
                   )}
                 </div>
@@ -467,7 +503,7 @@ export default function SubmitPage() {
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="例: Escape Cats"
+                placeholder="例: Subway Trip"
                 required
                 className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-lg px-4 py-2.5 text-xs font-sans placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 transition"
               />
