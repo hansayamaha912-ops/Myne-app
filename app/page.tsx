@@ -10,6 +10,45 @@ import { Plus, BookOpen, Star, Loader2, ArrowRight, ArrowLeft } from 'lucide-rea
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
+// ボリュームごとに切り替わるカラーテーマ（緑 → 青 → 赤 → 紫 → 橙）
+const VOLUME_THEMES = [
+  {
+    badge: 'text-emerald-300 bg-emerald-950/85 border-emerald-700/60',
+    coverTint: 'from-emerald-950/35 via-zinc-900/50 to-black/90',
+    spine: 'bg-emerald-950/80 border-emerald-800/50',
+    hoverBorder: 'group-hover:border-emerald-700/70',
+  },
+  {
+    badge: 'text-sky-300 bg-sky-950/85 border-sky-700/60',
+    coverTint: 'from-sky-950/40 via-zinc-900/50 to-black/90',
+    spine: 'bg-sky-950/80 border-sky-800/50',
+    hoverBorder: 'group-hover:border-sky-700/70',
+  },
+  {
+    badge: 'text-rose-300 bg-rose-950/85 border-rose-700/60',
+    coverTint: 'from-rose-950/40 via-zinc-900/50 to-black/90',
+    spine: 'bg-rose-950/80 border-rose-800/50',
+    hoverBorder: 'group-hover:border-rose-700/70',
+  },
+  {
+    badge: 'text-violet-300 bg-violet-950/85 border-violet-700/60',
+    coverTint: 'from-violet-950/40 via-zinc-900/50 to-black/90',
+    spine: 'bg-violet-950/80 border-violet-800/50',
+    hoverBorder: 'group-hover:border-violet-700/70',
+  },
+  {
+    badge: 'text-amber-300 bg-amber-950/85 border-amber-700/60',
+    coverTint: 'from-amber-950/35 via-zinc-900/50 to-black/90',
+    spine: 'bg-amber-950/80 border-amber-800/50',
+    hoverBorder: 'group-hover:border-amber-700/70',
+  },
+];
+
+function getVolumeTheme(volume?: number | null) {
+  const index = Math.max(0, (volume || 1) - 1) % VOLUME_THEMES.length;
+  return VOLUME_THEMES[index];
+}
+
 export default function BookshelfPage() {
   const router = useRouter();
   const supabase = createClient();
@@ -119,6 +158,8 @@ export default function BookshelfPage() {
     setSelectedZine(null);
   }, []);
 
+  const selectedTheme = selectedZine ? getVolumeTheme(selectedZine.volume) : VOLUME_THEMES[0];
+
   return (
     <main className="min-h-screen bg-[#060608] text-zinc-100 selection:bg-zinc-800 relative overflow-x-hidden">
       <AnimatePresence>
@@ -198,14 +239,14 @@ export default function BookshelfPage() {
                       alt=""
                       className="w-full h-full object-cover filter grayscale contrast-125"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#121216] via-[#121216]/60 to-transparent" />
+                    <div className={`absolute inset-0 bg-gradient-to-t ${selectedTheme.coverTint}`} />
                   </div>
                 ) : (
-                  <div className="absolute inset-0 bg-gradient-to-br from-zinc-900/60 to-black/80 z-0" />
+                  <div className={`absolute inset-0 bg-gradient-to-br ${selectedTheme.coverTint} z-0`} />
                 )}
 
                 <div className="relative z-10 flex justify-between items-start">
-                  <span className="text-[10px] font-mono tracking-widest text-zinc-400 uppercase bg-black/60 px-2.5 py-1 rounded border border-zinc-800">
+                  <span className={`text-[10px] font-mono tracking-widest uppercase px-2.5 py-1 rounded border ${selectedTheme.badge}`}>
                     VOL.{(selectedZine.volume || 1).toString().padStart(2, '0')}
                   </span>
                   {!isOpening && (
@@ -307,6 +348,7 @@ export default function BookshelfPage() {
                   zine.issue_year === currentWeekInfo.issueYear &&
                   zine.issue_week === currentWeekInfo.issueWeek;
                 const isFull = postCount >= MAX_POSTS_PER_ZINE;
+                const theme = getVolumeTheme(zine.volume);
 
                 return (
                   <motion.div
@@ -320,9 +362,10 @@ export default function BookshelfPage() {
                       onClick={() => handleSelectBook(zine)}
                       className="group block relative w-full text-left focus:outline-none cursor-pointer"
                     >
-                      <div className="relative aspect-[3/4] w-full rounded-r-xl rounded-l-sm bg-[#121216] border border-zinc-800/80 p-5 flex flex-col justify-between overflow-hidden shadow-[12px_18px_40px_rgba(0,0,0,0.85)] transition-all duration-300 ease-out group-hover:-translate-y-2 group-hover:shadow-[18px_26px_50px_rgba(0,0,0,0.95)] group-hover:border-zinc-700">
-                        <div className="absolute left-0 inset-y-0 w-4 bg-gradient-to-r from-black/80 via-black/30 to-transparent pointer-events-none z-20" />
-                        <div className="absolute -left-1 inset-y-0 w-1.5 bg-zinc-800 border-r border-zinc-700/50 pointer-events-none z-10" />
+                      <div className={`relative aspect-[3/4] w-full rounded-r-xl rounded-l-sm bg-[#121216] border border-zinc-800/80 p-5 flex flex-col justify-between overflow-hidden shadow-[12px_18px_40px_rgba(0,0,0,0.85)] transition-all duration-300 ease-out group-hover:-translate-y-2 group-hover:shadow-[18px_26px_50px_rgba(0,0,0,0.95)] ${theme.hoverBorder}`}>
+                        {/* 背表紙の影とボリューム別のアクセントライン */}
+                        <div className="absolute left-0 inset-y-0 w-4 bg-gradient-to-r from-black/85 via-black/35 to-transparent pointer-events-none z-20" />
+                        <div className={`absolute -left-1 inset-y-0 w-1.5 border-r pointer-events-none z-10 ${theme.spine}`} />
 
                         {coverImage ? (
                           <div className="absolute inset-0 z-0 opacity-35 group-hover:opacity-45 transition-opacity duration-500 overflow-hidden">
@@ -331,19 +374,19 @@ export default function BookshelfPage() {
                               alt=""
                               className="w-full h-full object-cover filter grayscale contrast-125 group-hover:scale-105 transition-transform duration-700"
                             />
-                            <div className="absolute inset-0 bg-gradient-to-t from-[#121216] via-[#121216]/60 to-transparent" />
+                            <div className={`absolute inset-0 bg-gradient-to-t ${theme.coverTint}`} />
                           </div>
                         ) : (
-                          <div className="absolute inset-0 bg-gradient-to-br from-zinc-900/60 to-black/80 z-0" />
+                          <div className={`absolute inset-0 bg-gradient-to-br ${theme.coverTint} z-0`} />
                         )}
 
                         <div className="relative z-10 flex justify-between items-start">
                           <div className="flex items-center gap-1.5">
-                            <span className="text-[10px] font-mono tracking-widest text-zinc-400 uppercase bg-black/60 px-2 py-0.5 rounded border border-zinc-800/80 backdrop-blur-sm">
+                            <span className="text-[10px] font-mono tracking-widest text-zinc-300 uppercase bg-black/70 px-2 py-0.5 rounded border border-zinc-800/90 backdrop-blur-sm">
                               VOL.{(zine.volume || 1).toString().padStart(2, '0')}
                             </span>
                             {isCurrentWeek && !isFull && (
-                              <span className="text-[9px] font-mono tracking-widest text-emerald-300 uppercase bg-emerald-950/80 px-2 py-0.5 rounded border border-emerald-700/50">
+                              <span className={`text-[9px] font-mono tracking-widest uppercase px-2 py-0.5 rounded border ${theme.badge}`}>
                                 NOW OPEN
                               </span>
                             )}
