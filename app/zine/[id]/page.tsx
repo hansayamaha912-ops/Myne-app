@@ -35,27 +35,30 @@ function ModelViewerComponent({ src }: { src: string }) {
   }
 
   return (
-    // @ts-ignore
-    <model-viewer
-      src={src}
-      auto-rotate
-      camera-controls
-      rotation-per-second="25deg"
-      shadow-intensity="1.2"
-      shadow-softness="0.8"
-      environment-image="neutral"
-      style={{
-        width: '100%',
-        height: '100%',
-        backgroundColor: 'transparent',
-        outline: 'none',
-      }}
-    />
+    <div className="w-full h-full [&_*]:outline-none [&_*]:focus:outline-none">
+      {/* @ts-ignore */}
+      <model-viewer
+        src={src}
+        auto-rotate
+        camera-controls
+        rotation-per-second="25deg"
+        shadow-intensity="1.2"
+        shadow-softness="0.8"
+        environment-image="neutral"
+        style={{
+          width: '100%',
+          height: '100%',
+          backgroundColor: 'transparent',
+          outline: 'none',
+          '--poster-color': 'transparent',
+        } as any}
+      />
+    </div>
   );
 }
 
-// ヴァイナル・オーディオプレイヤーコンポーネント
-function AudioPlayerComponent({ src, title }: { src: string; title: string }) {
+// 白台紙に映える漆黒ヴァイナル・オーディオプレイヤー
+function AudioPlayerComponent({ src }: { src: string }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -85,7 +88,7 @@ function AudioPlayerComponent({ src, title }: { src: string; title: string }) {
   return (
     <div
       onClick={(e) => e.stopPropagation()}
-      className="relative flex flex-col items-center justify-center w-full h-full p-4 select-none"
+      className="relative flex flex-col items-center justify-center w-full h-full p-4 select-none bg-[#ffffff]"
     >
       <audio
         ref={audioRef}
@@ -94,40 +97,45 @@ function AudioPlayerComponent({ src, title }: { src: string; title: string }) {
         onEnded={handleEnded}
       />
 
-      {/* 漆黒の回転ヴァイナルディスク */}
+      {/* 白背景にくっきり浮かび上がる漆黒のレコード盤 */}
       <div className="relative flex items-center justify-center">
         <motion.div
           animate={isPlaying ? { rotate: 360 } : { rotate: 0 }}
           transition={isPlaying ? { repeat: Infinity, duration: 8, ease: 'linear' } : { duration: 0.5 }}
-          className="relative w-44 h-44 md:w-56 md:h-56 rounded-full bg-[#0a0a0c] border border-zinc-800 shadow-[0_15px_45px_rgba(0,0,0,0.9)] flex items-center justify-center overflow-hidden"
+          className="relative w-40 h-40 md:w-52 md:h-52 rounded-full bg-[#111115] border border-zinc-800 shadow-[0_18px_40px_rgba(0,0,0,0.28)] flex items-center justify-center overflow-hidden"
         >
-          <div className="absolute inset-3 rounded-full border border-zinc-900/60" />
-          <div className="absolute inset-7 rounded-full border border-zinc-900/40" />
-          <div className="absolute inset-12 rounded-full border border-zinc-900/30" />
-          <div className="absolute inset-16 rounded-full border border-zinc-900/20" />
+          {/* レコード溝のサークルライン */}
+          <div className="absolute inset-3 rounded-full border border-zinc-800/80" />
+          <div className="absolute inset-7 rounded-full border border-zinc-800/60" />
+          <div className="absolute inset-11 rounded-full border border-zinc-800/40" />
+          <div className="absolute inset-15 rounded-full border border-zinc-800/30" />
 
-          <div className="relative w-16 h-16 rounded-full bg-[#16161b] border border-zinc-700/80 flex items-center justify-center text-zinc-500 shadow-inner">
-            <div className="w-4 h-4 rounded-full bg-[#050507] border border-zinc-800" />
+          {/* センターレーベル */}
+          <div className="relative w-16 h-16 rounded-full bg-zinc-100 border border-zinc-300 flex items-center justify-center shadow-inner">
+            <div className="w-3.5 h-3.5 rounded-full bg-zinc-900" />
           </div>
         </motion.div>
 
+        {/* 中央の再生・一時停止ボタン */}
         <button
+          type="button"
           onClick={togglePlay}
-          className="absolute z-20 w-12 h-12 rounded-full bg-zinc-100 text-zinc-950 flex items-center justify-center hover:scale-105 active:scale-95 transition shadow-[0_4px_20px_rgba(0,0,0,0.8)] cursor-pointer"
+          className="absolute z-20 w-12 h-12 rounded-full bg-zinc-950 text-white flex items-center justify-center hover:scale-105 active:scale-95 transition shadow-[0_6px_20px_rgba(0,0,0,0.35)] cursor-pointer"
         >
-          {isPlaying ? <Pause size={18} /> : <Play size={18} className="translate-x-0.5" />}
+          {isPlaying ? <Pause size={17} /> : <Play size={17} className="translate-x-0.5" />}
         </button>
       </div>
 
-      <div className="w-48 md:w-60 mt-6 space-y-1 text-center">
-        <div className="w-full bg-zinc-900 h-1 rounded-full overflow-hidden border border-zinc-800/80">
+      {/* タイムプログレスバー（白台紙用コントラスト） */}
+      <div className="w-44 md:w-56 mt-6 space-y-1.5 text-center">
+        <div className="w-full bg-zinc-200 h-1 rounded-full overflow-hidden">
           <div
-            className="bg-amber-400 h-full rounded-full transition-all duration-150"
+            className="bg-zinc-900 h-full rounded-full transition-all duration-150"
             style={{ width: `${progress}%` }}
           />
         </div>
-        <span className="text-[10px] font-mono text-zinc-600 tracking-widest block pt-1">
-          {isPlaying ? 'PLAYING AUDIO FRAGMENT' : 'CLICK TO LISTEN'}
+        <span className="text-[10px] font-mono text-zinc-500 tracking-widest block">
+          {isPlaying ? 'PLAYING AUDIO FRAGMENT' : 'TAP DISC TO LISTEN'}
         </span>
       </div>
     </div>
@@ -310,8 +318,6 @@ function ZineViewerContent() {
     }),
   };
 
-  const hasWhiteMat = currentPost?.media_type === 'image' || currentPost?.media_type === 'model_3d';
-
   return (
     <main className="h-screen w-screen bg-[#050507] text-zinc-100 flex flex-col justify-center items-center select-none overflow-hidden relative">
       {/* 画面上部ヘッダー */}
@@ -372,7 +378,7 @@ function ZineViewerContent() {
               >
                 <div className="absolute left-0 inset-y-0 w-8 bg-gradient-to-r from-black/80 via-black/30 to-transparent pointer-events-none z-10" />
 
-                {/* メディア表示エリア（画像と3Dは白枠マットで際立たせる） */}
+                {/* 全フォーマット共通・白マット台紙（呼吸バウンス ＆ ダブルタップ対応） */}
                 <motion.div
                   onClick={handleArtClick}
                   animate={
@@ -388,13 +394,9 @@ function ZineViewerContent() {
                     times: [0, 0.35, 0.55, 1],
                     ease: ['easeOut', 'linear', 'easeInOut'],
                   }}
-                  className={`relative flex-1 flex items-center justify-center overflow-hidden rounded-lg group z-0 cursor-pointer ${
-                    hasWhiteMat
-                      ? 'bg-[#ffffff] p-3 border border-zinc-200/20 shadow-[0_10px_35px_rgba(0,0,0,0.8)]'
-                      : 'bg-transparent border border-zinc-900/60'
-                  }`}
+                  className="relative flex-1 flex items-center justify-center overflow-hidden rounded-lg group z-0 cursor-pointer bg-[#ffffff] p-3 border border-zinc-200/20 shadow-[0_10px_35px_rgba(0,0,0,0.8)]"
                 >
-                  {/* 1. 画像フォーマット（白枠マウント） */}
+                  {/* 1. 画像フォーマット */}
                   {currentPost.media_type === 'image' && (
                     <div className="relative w-full h-full flex items-center justify-center overflow-hidden rounded bg-[#ffffff]">
                       <img
@@ -406,27 +408,27 @@ function ZineViewerContent() {
                     </div>
                   )}
 
-                  {/* 2. 動画フォーマット（枠なし・シネマティック） */}
+                  {/* 2. 動画フォーマット */}
                   {currentPost.media_type === 'video' && (
-                    <div className="w-full h-full flex items-center justify-center p-1">
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className="w-full h-full flex items-center justify-center overflow-hidden rounded bg-[#ffffff]"
+                    >
                       <video
                         src={currentPost.media_url}
                         controls
                         playsInline
-                        className="max-h-full max-w-full rounded-md shadow-2xl border border-zinc-800/80 bg-black"
+                        className="max-h-full max-w-full rounded-[2px] shadow-[0_4px_16px_rgba(0,0,0,0.12)] bg-black"
                       />
                     </div>
                   )}
 
-                  {/* 3. 音声フォーマット（枠なし・回転ヴァイナル） */}
+                  {/* 3. 音声フォーマット */}
                   {currentPost.media_type === 'audio' && (
-                    <AudioPlayerComponent
-                      src={currentPost.media_url}
-                      title={currentPost.title}
-                    />
+                    <AudioPlayerComponent src={currentPost.media_url} />
                   )}
 
-                  {/* 4. 3Dモデルフォーマット（白枠マット展示台・全方位インタラクティブ） */}
+                  {/* 4. 3Dモデルフォーマット */}
                   {currentPost.media_type === 'model_3d' && (
                     <div className="w-full h-full flex items-center justify-center relative rounded bg-[#ffffff] cursor-move">
                       <ModelViewerComponent src={currentPost.media_url} />
@@ -454,7 +456,7 @@ function ZineViewerContent() {
                     )}
                   </AnimatePresence>
 
-                  {/* 拡大リンク */}
+                  {/* 拡大・別タブ表示リンク */}
                   <a
                     href={currentPost.media_url}
                     target="_blank"
