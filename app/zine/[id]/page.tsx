@@ -14,6 +14,7 @@ import {
   ArrowLeft,
   Play,
   Pause,
+  Flag,
 } from 'lucide-react';
 
 // 3D Model Viewer
@@ -57,7 +58,7 @@ function ModelViewerComponent({ src }: { src: string }) {
   );
 }
 
-// オーディオプレイヤー（ジャケ写あり時はスリーブ＋覗くレコード盤 / ダブルタップを通過させる）
+// オーディオプレイヤー
 function AudioPlayerComponent({ src, coverUrl }: { src: string; coverUrl?: string | null }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -95,7 +96,6 @@ function AudioPlayerComponent({ src, coverUrl }: { src: string; coverUrl?: strin
       />
 
       {coverUrl ? (
-        /* スクエア・ジャケット ＋ 右から覗くレコード盤 */
         <div className="relative flex items-center justify-center pr-12 sm:pr-16">
           <div className="relative w-36 h-36 sm:w-44 sm:h-44 rounded-[3px] bg-zinc-900 shadow-[0_14px_32px_rgba(0,0,0,0.28)] border border-zinc-200 overflow-hidden z-20 flex-shrink-0">
             <img
@@ -139,7 +139,6 @@ function AudioPlayerComponent({ src, coverUrl }: { src: string; coverUrl?: strin
           </motion.div>
         </div>
       ) : (
-        /* ジャケ写未設定時：ミニマルな黒レコード盤のみ */
         <div className="relative flex items-center justify-center">
           <motion.div
             animate={isPlaying ? { rotate: 360 } : { rotate: 0 }}
@@ -194,6 +193,7 @@ function ZineViewerContent() {
 
   const [clientId, setClientId] = useState<string>('');
   const [likedPosts, setLikedPosts] = useState<{ [postId: string]: boolean }>({});
+  const [reportedPosts, setReportedPosts] = useState<{ [postId: string]: boolean }>({});
   const [isBreathing, setIsBreathing] = useState(false);
   const [showStarAnim, setShowStarAnim] = useState(false);
   const lastTapRef = useRef<number>(0);
@@ -216,10 +216,12 @@ function ZineViewerContent() {
           .eq('id', id)
           .single();
 
+        // 非表示（is_hidden = true）の作品を除外して取得
         const { data: postsData } = await supabase
           .from('posts')
-          .select('id, zine_id, title, author_name, caption, media_type, media_url, cover_url, created_at')
+          .select('id, zine_id, title, author_name, caption, media_type, media_url, cover_url, is_hidden, created_at')
           .eq('zine_id', id)
+          .eq('is_hidden', false)
           .order('created_at', { ascending: true });
 
         setZine(zineData);
@@ -275,6 +277,55 @@ function ZineViewerContent() {
       }
     } catch (e) {
       console.error('Star toggle error', e);
+    }
+  };
+
+  // 通報処理（24時間以内に3回通報されたら自動非表示）
+  const handleReportPost = async () => {
+    if (!currentPost || !clientId) return;
+    const postId = currentPost.id;
+
+    if (reportedPosts[postId]) {
+      alert('この作品はすでに通報済みです。');
+      return;
+    }
+
+    if (!confirm('不適切なコンテンツとして運営に通報しますか？')) return;
+
+    try {
+      setReportedPosts((prev) => ({ ...prev, [postId]: true }));
+
+      // 1. 通報レコードを記録
+      await supabase.from('post_reports').insert([
+        {
+          post_id: postId,
+          client_id: clientId,
+        },
+      ]);
+
+      // 2. 直近24時間の通報件数を集計
+      const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+      const { count } = await supabase
+        .from('post_reports')
+        .select('*', { count: 'exact', head: true })
+        .eq('post_id', postId)
+        .gte('created_at', twentyFourHoursAgo);
+
+      // 3. 3回以上に達したら自動で非表示化
+      if (count !== null && count >= 3) {
+        await supabase
+          .from('posts')
+          .update({ is_hidden: true })
+          .eq('id', postId);
+
+        const updated = posts.filter((p) => p.id !== postId);
+        setPosts(updated);
+        setCurrentIndex((prev) => Math.max(0, Math.min(prev, updated.length - 1)));
+      } else {
+        alert('通報を受け付けました。一定数に達すると自動的に非表示となります。');
+      }
+    } catch (err) {
+      console.error('Report error:', err);
     }
   };
 
@@ -413,7 +464,6 @@ function ZineViewerContent() {
               >
                 <div className="absolute left-0 inset-y-0 w-8 bg-gradient-to-r from-black/80 via-black/30 to-transparent pointer-events-none z-10" />
 
-                {/* 全フォーマット共通・白マット台紙（ダブルタップでSTARRED付与・解除） */}
                 <motion.div
                   onClick={handleArtClick}
                   animate={
@@ -473,7 +523,6 @@ function ZineViewerContent() {
                     </div>
                   )}
 
-                  {/* ダブルタップ時のみ浮かび上がる星エフェクト（普段は非表示） */}
                   <AnimatePresence>
                     {showStarAnim && (
                       <motion.div
@@ -502,9 +551,9 @@ function ZineViewerContent() {
                   </a>
                 </motion.div>
 
-                {/* 奥付・タイポグラフィ（STARREDされた時のみテキストが残る） */}
+                {/* 奥付・タイポグラフィ ＋ 控えめな通報フラグ */}
                 <div className="mt-4 pt-3 border-t border-zinc-800/80 flex justify-between items-end gap-4 z-10">
-                  <div className="space-y-0.5 max-w-[70%]">
+                  <div className="space-y-0.5 max-w-[65%]">
                     <div className="flex items-center gap-2">
                       <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest block">
                         NO. {(currentIndex + 1).toString().padStart(2, '0')}
@@ -525,13 +574,28 @@ function ZineViewerContent() {
                     )}
                   </div>
 
-                  <div className="text-right flex-shrink-0 font-mono">
-                    <span className="text-[9px] text-zinc-500 uppercase tracking-wider block">
-                      CONTRIBUTOR
-                    </span>
-                    <span className="text-xs font-semibold text-zinc-300">
-                      {currentPost.author_name}
-                    </span>
+                  <div className="flex items-end gap-3 flex-shrink-0 font-mono">
+                    <div className="text-right">
+                      <span className="text-[9px] text-zinc-500 uppercase tracking-wider block">
+                        CONTRIBUTOR
+                      </span>
+                      <span className="text-xs font-semibold text-zinc-300">
+                        {currentPost.author_name}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleReportPost}
+                      title="不適切な作品を報告"
+                      className={`p-1.5 rounded transition cursor-pointer ${
+                        reportedPosts[currentPost.id]
+                          ? 'text-red-400'
+                          : 'text-zinc-600 hover:text-zinc-400'
+                      }`}
+                    >
+                      <Flag size={12} />
+                    </button>
                   </div>
                 </div>
               </motion.div>

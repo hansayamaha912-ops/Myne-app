@@ -24,6 +24,7 @@ export default function SubmitPage() {
 
   const [zines, setZines] = useState<any[]>([]);
   const [selectedZineId, setSelectedZineId] = useState<string>('');
+  const [clientId, setClientId] = useState<string>('');
 
   const [title, setTitle] = useState('');
   const [authorName, setAuthorName] = useState('');
@@ -46,6 +47,13 @@ export default function SubmitPage() {
   const coverInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    let storedId = localStorage.getItem('zine_client_id');
+    if (!storedId) {
+      storedId = 'client_' + Math.random().toString(36).substring(2) + Date.now().toString(36);
+      localStorage.setItem('zine_client_id', storedId);
+    }
+    setClientId(storedId);
+
     const fetchZines = async () => {
       const { data } = await supabase
         .from('zines')
@@ -187,7 +195,6 @@ export default function SubmitPage() {
     setUploadProgress(10);
 
     try {
-      // 1. メインメディアのアップロード
       const fileExt = file.name.split('.').pop() || 'bin';
       const cleanFileName = `${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${fileExt}`;
       const filePath = `contributions/${cleanFileName}`;
@@ -210,7 +217,6 @@ export default function SubmitPage() {
       const mediaUrl = publicUrlData.publicUrl;
       let coverUrl: string | null = null;
 
-      // 2. 音声かつジャケ写がある場合は追加アップロード
       if (mediaType === 'audio' && coverFile) {
         setUploadProgress(60);
         const coverExt = coverFile.name.split('.').pop() || 'jpg';
@@ -235,7 +241,7 @@ export default function SubmitPage() {
 
       setUploadProgress(80);
 
-      // 3. posts テーブルへ保存
+      // client_id を一緒に保存し、本人のみが後から編集・削除できるようにする
       const { error: postError } = await supabase.from('posts').insert([
         {
           zine_id: selectedZineId,
@@ -245,6 +251,8 @@ export default function SubmitPage() {
           media_type: mediaType,
           media_url: mediaUrl,
           cover_url: coverUrl,
+          client_id: clientId,
+          is_hidden: false,
         },
       ]);
 
