@@ -14,8 +14,6 @@ import {
   ArrowLeft,
   Play,
   Pause,
-  Disc3,
-  Box,
 } from 'lucide-react';
 
 // 3D Model Viewer の動的インポート
@@ -29,7 +27,7 @@ function ModelViewerComponent({ src }: { src: string }) {
 
   if (!mounted) {
     return (
-      <div className="flex flex-col items-center justify-center gap-2 text-zinc-600 font-mono text-xs">
+      <div className="flex flex-col items-center justify-center gap-2 text-zinc-400 font-mono text-xs">
         <Loader2 size={18} className="animate-spin" />
         <span>LOADING 3D SCENE...</span>
       </div>
@@ -43,9 +41,15 @@ function ModelViewerComponent({ src }: { src: string }) {
       auto-rotate
       camera-controls
       rotation-per-second="25deg"
-      shadow-intensity="1"
+      shadow-intensity="1.2"
+      shadow-softness="0.8"
       environment-image="neutral"
-      style={{ width: '100%', height: '100%', backgroundColor: 'transparent' }}
+      style={{
+        width: '100%',
+        height: '100%',
+        backgroundColor: 'transparent',
+        outline: 'none',
+      }}
     />
   );
 }
@@ -97,19 +101,16 @@ function AudioPlayerComponent({ src, title }: { src: string; title: string }) {
           transition={isPlaying ? { repeat: Infinity, duration: 8, ease: 'linear' } : { duration: 0.5 }}
           className="relative w-44 h-44 md:w-56 md:h-56 rounded-full bg-[#0a0a0c] border border-zinc-800 shadow-[0_15px_45px_rgba(0,0,0,0.9)] flex items-center justify-center overflow-hidden"
         >
-          {/* レコード溝の微細なサークルパターン */}
           <div className="absolute inset-3 rounded-full border border-zinc-900/60" />
           <div className="absolute inset-7 rounded-full border border-zinc-900/40" />
           <div className="absolute inset-12 rounded-full border border-zinc-900/30" />
           <div className="absolute inset-16 rounded-full border border-zinc-900/20" />
 
-          {/* センターレーベル */}
           <div className="relative w-16 h-16 rounded-full bg-[#16161b] border border-zinc-700/80 flex items-center justify-center text-zinc-500 shadow-inner">
             <div className="w-4 h-4 rounded-full bg-[#050507] border border-zinc-800" />
           </div>
         </motion.div>
 
-        {/* ディスク中央の再生・停止トリガー */}
         <button
           onClick={togglePlay}
           className="absolute z-20 w-12 h-12 rounded-full bg-zinc-100 text-zinc-950 flex items-center justify-center hover:scale-105 active:scale-95 transition shadow-[0_4px_20px_rgba(0,0,0,0.8)] cursor-pointer"
@@ -118,7 +119,6 @@ function AudioPlayerComponent({ src, title }: { src: string; title: string }) {
         </button>
       </div>
 
-      {/* タイムプログレスバー */}
       <div className="w-48 md:w-60 mt-6 space-y-1 text-center">
         <div className="w-full bg-zinc-900 h-1 rounded-full overflow-hidden border border-zinc-800/80">
           <div
@@ -310,6 +310,8 @@ function ZineViewerContent() {
     }),
   };
 
+  const hasWhiteMat = currentPost?.media_type === 'image' || currentPost?.media_type === 'model_3d';
+
   return (
     <main className="h-screen w-screen bg-[#050507] text-zinc-100 flex flex-col justify-center items-center select-none overflow-hidden relative">
       {/* 画面上部ヘッダー */}
@@ -370,7 +372,7 @@ function ZineViewerContent() {
               >
                 <div className="absolute left-0 inset-y-0 w-8 bg-gradient-to-r from-black/80 via-black/30 to-transparent pointer-events-none z-10" />
 
-                {/* メディア表示エリア（呼吸バウンス ＆ ダブルタップ対応） */}
+                {/* メディア表示エリア（画像と3Dは白枠マットで際立たせる） */}
                 <motion.div
                   onClick={handleArtClick}
                   animate={
@@ -387,13 +389,12 @@ function ZineViewerContent() {
                     ease: ['easeOut', 'linear', 'easeInOut'],
                   }}
                   className={`relative flex-1 flex items-center justify-center overflow-hidden rounded-lg group z-0 cursor-pointer ${
-                    // 画像の時だけ白枠マット、それ以外は黒に溶け込むステージ
-                    currentPost.media_type === 'image'
+                    hasWhiteMat
                       ? 'bg-[#ffffff] p-3 border border-zinc-200/20 shadow-[0_10px_35px_rgba(0,0,0,0.8)]'
                       : 'bg-transparent border border-zinc-900/60'
                   }`}
                 >
-                  {/* 1. 画像フォーマット（写真集の白枠マウント） */}
+                  {/* 1. 画像フォーマット（白枠マウント） */}
                   {currentPost.media_type === 'image' && (
                     <div className="relative w-full h-full flex items-center justify-center overflow-hidden rounded bg-[#ffffff]">
                       <img
@@ -405,7 +406,7 @@ function ZineViewerContent() {
                     </div>
                   )}
 
-                  {/* 2. 動画フォーマット（枠なし・16:9シネマティック） */}
+                  {/* 2. 動画フォーマット（枠なし・シネマティック） */}
                   {currentPost.media_type === 'video' && (
                     <div className="w-full h-full flex items-center justify-center p-1">
                       <video
@@ -417,7 +418,7 @@ function ZineViewerContent() {
                     </div>
                   )}
 
-                  {/* 3. 音声フォーマット（枠なし・漆黒の回転ヴァイナル） */}
+                  {/* 3. 音声フォーマット（枠なし・回転ヴァイナル） */}
                   {currentPost.media_type === 'audio' && (
                     <AudioPlayerComponent
                       src={currentPost.media_url}
@@ -425,11 +426,11 @@ function ZineViewerContent() {
                     />
                   )}
 
-                  {/* 4. 3Dモデルフォーマット（枠なし・全方位インタラクティブキャンバス） */}
+                  {/* 4. 3Dモデルフォーマット（白枠マット展示台・全方位インタラクティブ） */}
                   {currentPost.media_type === 'model_3d' && (
-                    <div className="w-full h-full flex items-center justify-center relative cursor-move">
+                    <div className="w-full h-full flex items-center justify-center relative rounded bg-[#ffffff] cursor-move">
                       <ModelViewerComponent src={currentPost.media_url} />
-                      <div className="absolute bottom-2 right-2 px-2 py-1 rounded bg-black/70 border border-zinc-800 text-[9px] font-mono text-zinc-400 pointer-events-none">
+                      <div className="absolute bottom-2 right-2 px-2 py-1 rounded bg-zinc-900/75 text-[9px] font-mono text-zinc-100 pointer-events-none backdrop-blur-sm">
                         DRAG TO ROTATE
                       </div>
                     </div>
@@ -453,7 +454,7 @@ function ZineViewerContent() {
                     )}
                   </AnimatePresence>
 
-                  {/* 画像・動画・3D用の拡大リンク */}
+                  {/* 拡大リンク */}
                   <a
                     href={currentPost.media_url}
                     target="_blank"
