@@ -59,24 +59,45 @@ export default function SubmitPage() {
     fetchZines();
   }, []);
 
-  const detectMediaType = (file: File): MediaType => {
-    const mime = file.type;
-    const name = file.name.toLowerCase();
+  // ファイルの種類を判別（.webm は映像トラックの有無を検査して音声か動画かを自動判定）
+  const detectMediaType = async (targetFile: File): Promise<MediaType> => {
+    const mime = targetFile.type.toLowerCase();
+    const name = targetFile.name.toLowerCase();
 
-    if (mime.startsWith('image/')) return 'image';
-    if (mime.startsWith('video/')) return 'video';
-    if (mime.startsWith('audio/')) return 'audio';
     if (name.endsWith('.glb') || name.endsWith('.gltf')) return 'model_3d';
+    if (mime.startsWith('image/') || /\.(jpg|jpeg|png|webp|gif)$/i.test(name)) return 'image';
 
-    if (/\.(jpg|jpeg|png|webp|gif)$/i.test(name)) return 'image';
-    if (/\.(mp4|webm|mov)$/i.test(name)) return 'video';
-    if (/\.(mp3|wav|m4a|aac|ogg)$/i.test(name)) return 'audio';
+    // .webm や .ogg は映像トラックがない場合（ボイスレコーダー等）は audio として扱う
+    if (mime.includes('webm') || mime.includes('ogg') || /\.(webm|ogg)$/i.test(name)) {
+      if (mime.startsWith('audio/')) return 'audio';
+
+      return await new Promise<MediaType>((resolve) => {
+        const tempVideo = document.createElement('video');
+        const objectUrl = URL.createObjectURL(targetFile);
+        tempVideo.preload = 'metadata';
+        tempVideo.src = objectUrl;
+
+        tempVideo.onloadedmetadata = () => {
+          const hasVideoTrack = tempVideo.videoWidth > 0 && tempVideo.videoHeight > 0;
+          URL.revokeObjectURL(objectUrl);
+          resolve(hasVideoTrack ? 'video' : 'audio');
+        };
+
+        tempVideo.onerror = () => {
+          URL.revokeObjectURL(objectUrl);
+          resolve('audio');
+        };
+      });
+    }
+
+    if (mime.startsWith('audio/') || /\.(mp3|wav|m4a|aac)$/i.test(name)) return 'audio';
+    if (mime.startsWith('video/') || /\.(mp4|mov)$/i.test(name)) return 'video';
 
     return 'image';
   };
 
-  const handleFileProcess = (selectedFile: File) => {
-    const type = detectMediaType(selectedFile);
+  const handleFileProcess = async (selectedFile: File) => {
+    const type = await detectMediaType(selectedFile);
     setMediaType(type);
     setFile(selectedFile);
 
@@ -294,7 +315,7 @@ export default function SubmitPage() {
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/*,video/mp4,video/webm,audio/mp3,audio/wav,audio/m4a,audio/mpeg,audio/x-m4a,.glb,.gltf"
+                accept="image/*,video/mp4,video/webm,audio/mp3,audio/wav,audio/m4a,audio/mpeg,audio/x-m4a,audio/webm,.webm,.ogg,.glb,.gltf"
                 onChange={handleFileChange}
                 className="hidden"
               />
@@ -366,7 +387,7 @@ export default function SubmitPage() {
                       ファイルをドラッグ＆ドロップ、またはクリックして選択
                     </p>
                     <p className="text-[10px] font-mono text-zinc-500">
-                      PNG, JPG, MP4, MP3, M4A, WAV, GLB
+                      PNG, JPG, MP4, MP3, M4A, WAV, WEBM, GLB
                     </p>
                   </div>
                 </div>
