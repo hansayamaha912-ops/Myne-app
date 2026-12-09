@@ -13,14 +13,10 @@ export default function BookshelfPage() {
   const [zines, setZines] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // 初回のみスプラッシュ表示
   const [showSplash, setShowSplash] = useState(false);
-
-  // 本の選択・開本ステート
   const [selectedZine, setSelectedZine] = useState<any | null>(null);
   const [isOpening, setIsOpening] = useState(false);
 
-  // 本棚画面に復帰したときは必ず状態をクリア
   useEffect(() => {
     setSelectedZine(null);
     setIsOpening(false);
@@ -53,6 +49,7 @@ export default function BookshelfPage() {
               .from('posts')
               .select('id, title, author_name, media_url, media_type, created_at')
               .eq('zine_id', zine.id)
+              .eq('is_hidden', false)
               .order('created_at', { ascending: true });
 
             return {
@@ -74,14 +71,12 @@ export default function BookshelfPage() {
     fetchZines();
   }, []);
 
-  // 本棚から選んで画面中央に持ってくる（静止）
   const handleSelectBook = (zine: any) => {
     setSelectedZine(zine);
     setIsOpening(false);
     router.prefetch(`/zine/${zine.id}`);
   };
 
-  // 表紙タップで1.6秒かけて開き、ページ遷移
   const handleStartOpening = () => {
     if (isOpening || !selectedZine) return;
     setIsOpening(true);
@@ -97,7 +92,6 @@ export default function BookshelfPage() {
     }, 1500);
   };
 
-  // 本棚に戻す
   const handleCloseModal = useCallback(() => {
     setIsOpening(false);
     setSelectedZine(null);
@@ -105,7 +99,6 @@ export default function BookshelfPage() {
 
   return (
     <main className="min-h-screen bg-[#060608] text-zinc-100 selection:bg-zinc-800 relative overflow-x-hidden">
-      {/* 1. スプラッシュ */}
       <AnimatePresence>
         {showSplash && (
           <motion.div
@@ -130,7 +123,6 @@ export default function BookshelfPage() {
         )}
       </AnimatePresence>
 
-      {/* 2. 中央フォーカス ＆ タップ開本ステージ */}
       <AnimatePresence>
         {selectedZine && (
           <motion.div
@@ -140,7 +132,6 @@ export default function BookshelfPage() {
             transition={{ duration: 0.25 }}
             className="fixed inset-0 z-40 bg-[#050507]/95 backdrop-blur-md flex flex-col items-center justify-center [perspective:2600px] p-6 cursor-default"
           >
-            {/* 常時表示のSHELFボタン */}
             <button
               type="button"
               onClick={handleCloseModal}
@@ -149,25 +140,20 @@ export default function BookshelfPage() {
               <ArrowLeft size={14} /> SHELF
             </button>
 
-            {/* 本の立体ユニット */}
             <div
               onClick={handleStartOpening}
               className="relative w-full max-w-xl aspect-[3/4] max-h-[70vh] flex items-center justify-center cursor-pointer select-none group"
             >
               <div className="absolute inset-x-4 -bottom-6 h-14 bg-black/95 blur-2xl rounded-[100%] pointer-events-none" />
 
-              {/* 背表紙 */}
               <div className="absolute -left-3 inset-y-1.5 w-3 bg-[#111114] border-l border-zinc-800 rounded-l-md shadow-2xl z-0" />
               <div className="absolute -left-1 inset-y-0.5 w-1.5 bg-[#18181c] z-0" />
 
-              {/* ★ここを修正：右側は作品や白枠を一切出さず、完全な無地・漆黒の紙面★ */}
               <div className="relative w-full h-full bg-[#0e0e12] rounded-r-xl rounded-l-sm p-6 md:p-8 shadow-[25px_30px_70px_rgba(0,0,0,0.98)] border border-zinc-800/80 z-10 overflow-hidden flex flex-col justify-between">
-                {/* 綴じ目の影 */}
                 <div className="absolute left-0 inset-y-0 w-12 bg-gradient-to-r from-black via-black/40 to-transparent pointer-events-none" />
                 <div className="absolute inset-0 bg-gradient-to-br from-transparent to-black/50 pointer-events-none" />
               </div>
 
-              {/* ★左側のめくれる表紙（スクショの質感そのまま維持）★ */}
               <motion.div
                 initial={{ rotateY: 0 }}
                 animate={{ rotateY: isOpening ? -140 : 0 }}
@@ -183,8 +169,7 @@ export default function BookshelfPage() {
                   !isOpening ? 'group-hover:border-zinc-500' : ''
                 }`}
               >
-                {/* 表紙のモノクロアート */}
-                {selectedZine.firstPost?.media_url ? (
+                {selectedZine.firstPost?.media_url && selectedZine.firstPost?.media_type === 'image' ? (
                   <div className="absolute inset-0 z-0 opacity-35 overflow-hidden pointer-events-none">
                     <img
                       src={selectedZine.firstPost.media_url}
@@ -230,7 +215,6 @@ export default function BookshelfPage() {
         )}
       </AnimatePresence>
 
-      {/* 3. メイン本棚画面 */}
       <div className="max-w-6xl w-full mx-auto px-6 py-8 md:py-12 flex flex-col min-h-screen justify-between">
         <header className="flex justify-between items-center pb-8 border-b border-zinc-900/80">
           <div className="space-y-1">
@@ -242,13 +226,21 @@ export default function BookshelfPage() {
             </p>
           </div>
 
-          <Link
-            href="/submit"
-            className="inline-flex items-center gap-1.5 text-xs px-3.5 py-1.5 bg-zinc-100 text-zinc-950 font-medium rounded-md hover:bg-white transition shadow-sm"
-          >
-            <Plus size={13} />
-            <span>寄稿する</span>
-          </Link>
+          <div className="flex items-center gap-3">
+            <Link
+              href="/archive"
+              className="text-xs font-mono tracking-widest text-zinc-400 hover:text-zinc-100 px-3 py-1.5 rounded-md border border-zinc-800/80 hover:border-zinc-700 transition"
+            >
+              ARCHIVE
+            </Link>
+            <Link
+              href="/submit"
+              className="inline-flex items-center gap-1.5 text-xs px-3.5 py-1.5 bg-zinc-100 text-zinc-950 font-medium rounded-md hover:bg-white transition shadow-sm"
+            >
+              <Plus size={13} />
+              <span>寄稿する</span>
+            </Link>
+          </div>
         </header>
 
         <section className="my-12 flex-1">
@@ -283,7 +275,8 @@ export default function BookshelfPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 md:gap-10">
               {zines.map((zine, index) => {
                 const postCount = zine.posts?.length || 0;
-                const coverImage = zine.firstPost?.media_url || null;
+                const coverImage =
+                  zine.firstPost?.media_type === 'image' ? zine.firstPost?.media_url : null;
 
                 return (
                   <motion.div
