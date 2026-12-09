@@ -7,11 +7,14 @@ import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
 import { Plus, BookOpen, Star, Loader2, ArrowRight, ArrowLeft } from 'lucide-react';
 
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+
 export default function BookshelfPage() {
   const router = useRouter();
   const supabase = createClient();
   const [zines, setZines] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasUnreadDigest, setHasUnreadDigest] = useState(false);
 
   const [showSplash, setShowSplash] = useState(false);
   const [selectedZine, setSelectedZine] = useState<any | null>(null);
@@ -61,6 +64,20 @@ export default function BookshelfPage() {
         );
 
         setZines(fullZines);
+
+        // 自分の投稿で「7日経過 & 未開封」のまとめがあるか静かにチェック
+        const cid = localStorage.getItem('zine_client_id');
+        if (cid) {
+          const sevenDaysAgoIso = new Date(Date.now() - SEVEN_DAYS_MS).toISOString();
+          const { count } = await supabase
+            .from('posts')
+            .select('*', { count: 'exact', head: true })
+            .eq('client_id', cid)
+            .is('digest_read_at', null)
+            .lte('created_at', sevenDaysAgoIso);
+
+          setHasUnreadDigest((count || 0) > 0);
+        }
       } catch (err) {
         console.error('Failed to fetch zines:', err);
       } finally {
@@ -229,9 +246,12 @@ export default function BookshelfPage() {
           <div className="flex items-center gap-3">
             <Link
               href="/archive"
-              className="text-xs font-mono tracking-widest text-zinc-400 hover:text-zinc-100 px-3 py-1.5 rounded-md border border-zinc-800/80 hover:border-zinc-700 transition"
+              className="relative text-xs font-mono tracking-widest text-zinc-400 hover:text-zinc-100 px-3 py-1.5 rounded-md border border-zinc-800/80 hover:border-zinc-700 transition"
             >
               ARCHIVE
+              {hasUnreadDigest && (
+                <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]" />
+              )}
             </Link>
             <Link
               href="/submit"

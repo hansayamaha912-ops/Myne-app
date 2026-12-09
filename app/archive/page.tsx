@@ -16,7 +16,12 @@ import {
   X,
   Image as ImageIcon,
   ExternalLink,
+  Mail,
+  Clock,
+  Sparkles,
 } from 'lucide-react';
+
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
 export default function MyArchivePage() {
   const supabase = createClient();
@@ -25,7 +30,11 @@ export default function MyArchivePage() {
 
   const [myPosts, setMyPosts] = useState<any[]>([]);
   const [starredPosts, setStarredPosts] = useState<any[]>([]);
+  const [starCounts, setStarCounts] = useState<{ [postId: string]: number }>({});
   const [loading, setLoading] = useState(true);
+
+  // 1週間まとめ通知の開封ステート
+  const [isDigestOpen, setIsDigestOpen] = useState(false);
 
   // 編集モーダル用ステート
   const [editingPost, setEditingPost] = useState<any | null>(null);
@@ -58,9 +67,32 @@ export default function MyArchivePage() {
         .eq('client_id', cid)
         .order('created_at', { ascending: false });
 
-      setMyPosts(ownData || []);
+      const postsList = ownData || [];
+      setMyPosts(postsList);
 
-      // 2. 自分が STARRED した作品一覧
+      // 2. 7日経過した作品のみ STARRED の合計数を集計（7日未満は一切集計を見せない）
+      const now = Date.now();
+      const maturedPostIds = postsList
+        .filter((p) => now - new Date(p.created_at).getTime() >= SEVEN_DAYS_MS)
+        .map((p) => p.id);
+
+      if (maturedPostIds.length > 0) {
+        const { data: likesForOwn } = await supabase
+          .from('post_likes')
+          .select('post_id')
+          .in('post_id', maturedPostIds);
+
+        const counts: { [postId: string]: number } = {};
+        maturedPostIds.forEach((id) => (counts[id] = 0));
+        (likesForOwn || []).forEach((row) => {
+          counts[row.post_id] = (counts[row.post_id] || 0) + 1;
+        });
+        setStarCounts(counts);
+      } else {
+        setStarCounts({});
+      }
+
+      // 3. 自分が STARRED した作品一覧
       const { data: likesData } = await supabase
         .from('post_likes')
         .select('post_id')
@@ -86,7 +118,39 @@ export default function MyArchivePage() {
     }
   };
 
-  // 公開 / 非表示の切り替え
+  // 7日経過済み作品と、未開封通知の判定
+  const nowMs = Date.now();
+  const maturedPosts = myPosts.filter(
+    (p) => nowMs - new Date(p.created_at).getTime() >= SEVEN_DAYS_MS
+  );
+  const unreadDigestPosts = maturedPosts.filter((p) => !p.digest_read_at);
+  const totalMaturedStars = maturedPosts.reduce(
+    (sum, p) => sum + (starCounts[p.id] || 0),
+    0
+  );
+
+  // まとめレターを開封する処理
+  const handleOpenDigest = async () => {
+    setIsDigestOpen(true);
+
+    if (unreadDigestPosts.length > 0) {
+      const unreadIds = unreadDigestPosts.map((p) => p.id);
+      const readTimestamp = new Date().toISOString();
+
+      setMyPosts((prev) =>
+        prev.map((p) =>
+          unreadIds.includes(p.id) ? { ...p, digest_read_at: readTimestamp } : p
+        )
+      );
+
+      await supabase
+        .from('posts')
+        .update({ digest_read_at: readTimestamp })
+        .in('id', unreadIds)
+        .eq('client_id', clientId);
+    }
+  };
+
   const handleToggleVisibility = async (post: any) => {
     const nextHidden = !post.is_hidden;
     setMyPosts((prev) =>
@@ -105,7 +169,6 @@ export default function MyArchivePage() {
     }
   };
 
-  // 投稿の削除
   const handleDeletePost = async (post: any) => {
     if (!confirm(`「${post.title}」を完全に削除しますか？この操作は取り消せません。`)) return;
 
@@ -123,7 +186,6 @@ export default function MyArchivePage() {
     }
   };
 
-  // 編集モーダルを開く
   const openEditModal = (post: any) => {
     setEditingPost(post);
     setEditTitle(post.title);
@@ -141,7 +203,6 @@ export default function MyArchivePage() {
     }
   };
 
-  // 編集内容の保存
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingPost || !editTitle.trim()) return;
@@ -150,7 +211,6 @@ export default function MyArchivePage() {
     try {
       let updatedCoverUrl = editingPost.cover_url;
 
-      // 音声作品で新しいジャケ写が選ばれた場合
       if (editingPost.media_type === 'audio' && newCoverFile) {
         const ext = newCoverFile.name.split('.').pop() || 'jpg';
         const fileName = `cover_${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${ext}`;
@@ -209,6 +269,100 @@ export default function MyArchivePage() {
           </span>
         </header>
 
+        {/* 1週間後のSTARREDまとめ通知レター（7日経過した作品がある場合のみ出現） */}
+        {!loading && maturedPosts.length > 0 && (
+          <div className="mt-8">
+            {!isDigestOpen ? (
+              <motion.button
+                type="button"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                onClick={handleOpenDigest}
+                className={`w-full text-left p-5 rounded-xl border transition flex items-center justify-between gap-4 cursor-pointer ${
+                  unreadDigestPosts.length > 0
+                    ? 'bg-gradient-to-r from-[#141310] to-[#0e0e12] border-amber-500/40 hover:border-amber-400/80 shadow-[0_8px_30px_rgba(245,158,11,0.08)]'
+                    : 'bg-[#0c0c10] border-zinc-800/80 hover:border-zinc-700'
+                }`}
+              >
+                <div className="flex items-center gap-4">
+                  <div
+                    className={`w-10 h-10 rounded-full flex items-center justify-center border ${
+                      unreadDigestPosts.length > 0
+                        ? 'bg-amber-400/10 border-amber-400/40 text-amber-300'
+                        : 'bg-zinc-900 border-zinc-800 text-zinc-400'
+                    }`}
+                  >
+                    <Mail size={16} />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-mono tracking-widest text-zinc-200 uppercase">
+                        1-WEEK STARRED DIGEST
+                      </span>
+                      {unreadDigestPosts.length > 0 && (
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-400 text-zinc-950 font-semibold">
+                          NEW ({unreadDigestPosts.length})
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-zinc-400 font-sans">
+                      寄稿から1週間が経過した作品の、静かな反響のまとめが届いています
+                    </p>
+                  </div>
+                </div>
+                <span className="text-xs font-mono text-zinc-400 flex-shrink-0">
+                  OPEN →
+                </span>
+              </motion.button>
+            ) : (
+              <motion.div
+                initial={{ opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="p-6 rounded-xl bg-[#0e0e12] border border-zinc-800 space-y-5"
+              >
+                <div className="flex items-center justify-between border-b border-zinc-800/80 pb-3">
+                  <div className="flex items-center gap-2 text-xs font-mono tracking-widest text-amber-400 uppercase">
+                    <Sparkles size={13} />
+                    <span>STARRED SUMMARY (7+ DAYS PASSED)</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsDigestOpen(false)}
+                    className="text-xs font-mono text-zinc-500 hover:text-zinc-300 cursor-pointer"
+                  >
+                    CLOSE
+                  </button>
+                </div>
+
+                <div className="flex items-baseline justify-between">
+                  <p className="text-xs text-zinc-400">
+                    1週間を経過した {maturedPosts.length} 作品に寄せられた累計 STARRED
+                  </p>
+                  <div className="flex items-center gap-1.5 font-mono text-lg text-zinc-100">
+                    <Star size={15} className="text-amber-400 fill-amber-400" />
+                    <span>{totalMaturedStars}</span>
+                  </div>
+                </div>
+
+                <div className="space-y-2 pt-1">
+                  {maturedPosts.map((p) => (
+                    <div
+                      key={p.id}
+                      className="flex items-center justify-between py-2 px-3 rounded-lg bg-[#09090c] border border-zinc-900 text-xs"
+                    >
+                      <span className="text-zinc-200 truncate max-w-[70%]">{p.title}</span>
+                      <span className="font-mono text-amber-400/90 flex items-center gap-1">
+                        <Star size={11} className="fill-amber-400" />
+                        {starCounts[p.id] || 0} STARRED
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </motion.div>
+            )}
+          </div>
+        )}
+
         {/* タイトルとタブ切り替え */}
         <div className="mt-8 mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div className="space-y-1">
@@ -260,85 +414,100 @@ export default function MyArchivePage() {
             </div>
           ) : (
             <div className="space-y-4">
-              {myPosts.map((post) => (
-                <div
-                  key={post.id}
-                  className={`p-4 rounded-xl border transition flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
-                    post.is_hidden
-                      ? 'bg-[#09090b] border-zinc-900 opacity-60'
-                      : 'bg-[#0d0d11] border-zinc-800/90'
-                  }`}
-                >
-                  <div className="flex items-center gap-4 min-w-0">
-                    {/* サムネイル */}
-                    <div className="w-16 h-16 rounded-lg bg-white flex-shrink-0 overflow-hidden flex items-center justify-center border border-zinc-800">
-                      {post.media_type === 'image' ? (
-                        <img src={post.media_url} alt="" className="w-full h-full object-cover" />
-                      ) : post.media_type === 'audio' && post.cover_url ? (
-                        <img src={post.cover_url} alt="" className="w-full h-full object-cover" />
-                      ) : (
-                        <span className="text-[9px] font-mono font-bold text-zinc-900 uppercase">
-                          {post.media_type === 'model_3d' ? '3D' : post.media_type}
-                        </span>
-                      )}
-                    </div>
+              {myPosts.map((post) => {
+                const elapsedMs = nowMs - new Date(post.created_at).getTime();
+                const isMatured = elapsedMs >= SEVEN_DAYS_MS;
+                const remainingDays = Math.max(
+                  1,
+                  Math.ceil((SEVEN_DAYS_MS - elapsedMs) / (24 * 60 * 60 * 1000))
+                );
 
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 uppercase">
-                          {post.media_type}
-                        </span>
-                        {post.is_hidden && (
-                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-950/60 text-amber-400 border border-amber-800/50">
-                            HIDDEN
+                return (
+                  <div
+                    key={post.id}
+                    className={`p-4 rounded-xl border transition flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                      post.is_hidden
+                        ? 'bg-[#09090b] border-zinc-900 opacity-60'
+                        : 'bg-[#0d0d11] border-zinc-800/90'
+                    }`}
+                  >
+                    <div className="flex items-center gap-4 min-w-0">
+                      <div className="w-16 h-16 rounded-lg bg-white flex-shrink-0 overflow-hidden flex items-center justify-center border border-zinc-800">
+                        {post.media_type === 'image' ? (
+                          <img src={post.media_url} alt="" className="w-full h-full object-cover" />
+                        ) : post.media_type === 'audio' && post.cover_url ? (
+                          <img src={post.cover_url} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                          <span className="text-[9px] font-mono font-bold text-zinc-900 uppercase">
+                            {post.media_type === 'model_3d' ? '3D' : post.media_type}
                           </span>
                         )}
-                        <span className="text-[10px] font-mono text-zinc-500 truncate">
-                          {post.zines?.title}
-                        </span>
                       </div>
-                      <h3 className="text-sm font-medium text-zinc-100 truncate">{post.title}</h3>
-                      {post.caption && (
-                        <p className="text-xs text-zinc-500 truncate">{post.caption}</p>
-                      )}
+
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 uppercase">
+                            {post.media_type}
+                          </span>
+                          {post.is_hidden && (
+                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-950/60 text-amber-400 border border-amber-800/50">
+                              HIDDEN
+                            </span>
+                          )}
+                          {/* 7日経過後のみ個人用STARRED数を解禁、それまでは残り日数を表示 */}
+                          {isMatured ? (
+                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-400/10 text-amber-300 border border-amber-400/30 flex items-center gap-1">
+                              <Star size={9} className="fill-amber-300" />
+                              {starCounts[post.id] || 0} STARRED
+                            </span>
+                          ) : (
+                            <span className="text-[10px] font-mono text-zinc-500 flex items-center gap-1">
+                              <Clock size={10} /> まとめ通知まであと{remainingDays}日
+                            </span>
+                          )}
+                        </div>
+                        <h3 className="text-sm font-medium text-zinc-100 truncate">{post.title}</h3>
+                        {post.caption && (
+                          <p className="text-xs text-zinc-500 truncate">{post.caption}</p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 self-end sm:self-center flex-shrink-0 font-mono text-xs">
+                      <Link
+                        href={`/zine/${post.zine_id}`}
+                        className="p-2 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white transition"
+                        title="掲載ページを見る"
+                      >
+                        <ExternalLink size={14} />
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(post)}
+                        className="px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-white hover:border-zinc-700 transition flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Edit3 size={13} /> 編集
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleVisibility(post)}
+                        className="p-2 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white transition cursor-pointer"
+                        title={post.is_hidden ? '公開に戻す' : '非表示にする'}
+                      >
+                        {post.is_hidden ? <EyeOff size={14} /> : <Eye size={14} />}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeletePost(post)}
+                        className="p-2 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-500 hover:text-red-400 hover:border-red-900/60 transition cursor-pointer"
+                        title="完全に削除"
+                      >
+                        <Trash2 size={14} />
+                      </button>
                     </div>
                   </div>
-
-                  {/* 操作ボタン群 */}
-                  <div className="flex items-center gap-2 self-end sm:self-center flex-shrink-0 font-mono text-xs">
-                    <Link
-                      href={`/zine/${post.zine_id}`}
-                      className="p-2 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white transition"
-                      title="掲載ページを見る"
-                    >
-                      <ExternalLink size={14} />
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={() => openEditModal(post)}
-                      className="px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-white hover:border-zinc-700 transition flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Edit3 size={13} /> 編集
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleVisibility(post)}
-                      className="p-2 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white transition cursor-pointer"
-                      title={post.is_hidden ? '公開に戻す' : '非表示にする'}
-                    >
-                      {post.is_hidden ? <EyeOff size={14} /> : <Eye size={14} />}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeletePost(post)}
-                      className="p-2 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-500 hover:text-red-400 hover:border-red-900/60 transition cursor-pointer"
-                      title="完全に削除"
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )
         ) : starredPosts.length === 0 ? (
@@ -444,7 +613,6 @@ export default function MyArchivePage() {
                   />
                 </div>
 
-                {/* 音声ファイルの場合はジャケ写の差し替え・削除が可能 */}
                 {editingPost.media_type === 'audio' && (
                   <div className="space-y-2 pt-1">
                     <label className="text-[11px] font-mono text-zinc-400 uppercase block">
