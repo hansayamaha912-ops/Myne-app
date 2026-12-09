@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '../../src/lib/supabase';
+import { ensureCurrentWeeklyZine } from '../../src/lib/zine-auto';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   UploadCloud,
@@ -13,6 +14,7 @@ import {
   Box,
   X,
   Check,
+  Calendar,
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -22,8 +24,7 @@ export default function SubmitPage() {
   const router = useRouter();
   const supabase = createClient();
 
-  const [zines, setZines] = useState<any[]>([]);
-  const [selectedZineId, setSelectedZineId] = useState<string>('');
+  const [currentZine, setCurrentZine] = useState<any | null>(null);
   const [clientId, setClientId] = useState<string>('');
 
   const [title, setTitle] = useState('');
@@ -34,7 +35,6 @@ export default function SubmitPage() {
   const [mediaType, setMediaType] = useState<MediaType>('image');
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
-  // 音声用のジャケ写（任意）
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [coverPreviewUrl, setCoverPreviewUrl] = useState<string | null>(null);
   const [isCoverDragging, setIsCoverDragging] = useState(false);
@@ -54,19 +54,14 @@ export default function SubmitPage() {
     }
     setClientId(storedId);
 
-    const fetchZines = async () => {
-      const { data } = await supabase
-        .from('zines')
-        .select('*')
-        .order('issue_year', { ascending: false })
-        .order('issue_week', { ascending: false });
-
-      if (data && data.length > 0) {
-        setZines(data);
-        setSelectedZineId(data[0].id);
+    // 今週のZINEを自動取得・未創刊なら自動作成してバインド
+    const initCurrentIssue = async () => {
+      const activeZine = await ensureCurrentWeeklyZine(supabase, 'TOKYO');
+      if (activeZine) {
+        setCurrentZine(activeZine);
       }
     };
-    fetchZines();
+    initCurrentIssue();
   }, []);
 
   const detectMediaType = async (targetFile: File): Promise<MediaType> => {
@@ -189,7 +184,7 @@ export default function SubmitPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!file || !selectedZineId || !title.trim()) return;
+    if (!file || !currentZine || !title.trim()) return;
 
     setUploading(true);
     setUploadProgress(10);
@@ -241,10 +236,9 @@ export default function SubmitPage() {
 
       setUploadProgress(80);
 
-      // client_id を一緒に保存し、本人のみが後から編集・削除できるようにする
       const { error: postError } = await supabase.from('posts').insert([
         {
-          zine_id: selectedZineId,
+          zine_id: currentZine.id,
           title: title.trim(),
           author_name: authorName.trim() || 'ANONYMOUS',
           caption: caption.trim() || null,
@@ -261,7 +255,7 @@ export default function SubmitPage() {
       setUploadProgress(100);
 
       setTimeout(() => {
-        router.push(`/zine/${selectedZineId}`);
+        router.push(`/zine/${currentZine.id}`);
       }, 600);
     } catch (err: any) {
       console.error('Submission failed:', err);
@@ -293,22 +287,28 @@ export default function SubmitPage() {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6 font-sans">
+          {/* 自動創刊された今週の収録先ZINE表示 */}
           <div className="space-y-2">
             <label className="text-xs font-mono text-zinc-400 uppercase tracking-wider block">
-              TARGET ISSUE / 収録先の号
+              CURRENT OPEN ISSUE / 今週の編纂号
             </label>
-            <select
-              value={selectedZineId}
-              onChange={(e) => setSelectedZineId(e.target.value)}
-              className="w-full bg-[#101014] border border-zinc-800 text-zinc-200 rounded-lg px-4 py-2.5 text-xs font-mono focus:outline-none focus:border-zinc-500 transition"
-              required
-            >
-              {zines.map((z) => (
-                <option key={z.id} value={z.id}>
-                  {z.title} ({z.region} / Week {z.issue_week}, {z.issue_year})
-                </option>
-              ))}
-            </select>
+            <div className="w-full bg-[#101014] border border-zinc-800 text-zinc-200 rounded-lg px-4 py-3 text-xs font-mono flex items-center justify-between">
+              {currentZine ? (
+                <>
+                  <div className="flex items-center gap-2.5">
+                    <Calendar size={14} className="text-emerald-400" />
+                    <span className="font-semibold text-zinc-100">{currentZine.title}</span>
+                  </div>
+                  <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-300 border border-emerald-700/50">
+                    ACCEPTING
+                  </span>
+                </>
+              ) : (
+                <span className="text-zinc-500 flex items-center gap-2">
+                  <Loader2 size={13} className="animate-spin" /> 今週号を準備中...
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="space-y-2">
@@ -511,7 +511,7 @@ export default function SubmitPage() {
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="例: Subway Trip"
+                placeholder="例: Midnight Sketch"
                 required
                 className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-lg px-4 py-2.5 text-xs font-sans placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 transition"
               />
@@ -546,7 +546,7 @@ export default function SubmitPage() {
 
           <button
             type="submit"
-            disabled={!file || !title.trim() || uploading}
+            disabled={!file || !title.trim() || !currentZine || uploading}
             className="w-full py-3 rounded-lg bg-zinc-100 text-zinc-950 font-medium text-xs tracking-wider uppercase hover:bg-white disabled:opacity-30 disabled:cursor-not-allowed transition flex items-center justify-center gap-2 cursor-pointer shadow-md"
           >
             {uploading ? (
@@ -555,7 +555,7 @@ export default function SubmitPage() {
                 <span>寄稿中... {uploadProgress}%</span>
               </>
             ) : (
-              <span>この号に寄稿する</span>
+              <span>今週号に寄稿する</span>
             )}
           </button>
         </form>

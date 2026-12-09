@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '../src/lib/supabase';
+import { ensureCurrentWeeklyZine, getCurrentJstWeekInfo } from '../src/lib/zine-auto';
 import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
 import { Plus, BookOpen, Star, Loader2, ArrowRight, ArrowLeft } from 'lucide-react';
@@ -15,6 +16,7 @@ export default function BookshelfPage() {
   const [zines, setZines] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [hasUnreadDigest, setHasUnreadDigest] = useState(false);
+  const [currentWeekInfo, setCurrentWeekInfo] = useState<{ issueYear: number; issueWeek: number } | null>(null);
 
   const [showSplash, setShowSplash] = useState(false);
   const [selectedZine, setSelectedZine] = useState<any | null>(null);
@@ -23,6 +25,7 @@ export default function BookshelfPage() {
   useEffect(() => {
     setSelectedZine(null);
     setIsOpening(false);
+    setCurrentWeekInfo(getCurrentJstWeekInfo());
 
     if (typeof window !== 'undefined') {
       const hasSeen = sessionStorage.getItem('myne_splash_seen');
@@ -38,6 +41,10 @@ export default function BookshelfPage() {
   useEffect(() => {
     const fetchZines = async () => {
       try {
+        // 1. 今週のZINEが未発行であれば自動創刊する
+        await ensureCurrentWeeklyZine(supabase, 'TOKYO');
+
+        // 2. 全号を新しい週順に取得
         const { data: zineList, error: zineError } = await supabase
           .from('zines')
           .select('*')
@@ -65,7 +72,7 @@ export default function BookshelfPage() {
 
         setZines(fullZines);
 
-        // 自分の投稿で「7日経過 & 未開封」のまとめがあるか静かにチェック
+        // 3. 自分の投稿で「7日経過 & 未開封」のまとめがあるかチェック
         const cid = localStorage.getItem('zine_client_id');
         if (cid) {
           const sevenDaysAgoIso = new Date(Date.now() - SEVEN_DAYS_MS).toISOString();
@@ -297,6 +304,10 @@ export default function BookshelfPage() {
                 const postCount = zine.posts?.length || 0;
                 const coverImage =
                   zine.firstPost?.media_type === 'image' ? zine.firstPost?.media_url : null;
+                const isCurrentIssue =
+                  currentWeekInfo &&
+                  zine.issue_year === currentWeekInfo.issueYear &&
+                  zine.issue_week === currentWeekInfo.issueWeek;
 
                 return (
                   <motion.div
@@ -328,9 +339,16 @@ export default function BookshelfPage() {
                         )}
 
                         <div className="relative z-10 flex justify-between items-start">
-                          <span className="text-[10px] font-mono tracking-widest text-zinc-400 uppercase bg-black/60 px-2 py-0.5 rounded border border-zinc-800/80 backdrop-blur-sm">
-                            {zine.region}
-                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[10px] font-mono tracking-widest text-zinc-400 uppercase bg-black/60 px-2 py-0.5 rounded border border-zinc-800/80 backdrop-blur-sm">
+                              {zine.region}
+                            </span>
+                            {isCurrentIssue && (
+                              <span className="text-[9px] font-mono tracking-widest text-emerald-300 uppercase bg-emerald-950/80 px-2 py-0.5 rounded border border-emerald-700/50">
+                                NOW OPEN
+                              </span>
+                            )}
+                          </div>
                           <span className="text-[10px] font-mono text-zinc-500 group-hover:text-zinc-300 transition flex items-center gap-1">
                             TAKE <ArrowRight size={11} className="group-hover:translate-x-0.5 transition-transform" />
                           </span>
@@ -346,7 +364,7 @@ export default function BookshelfPage() {
                           </h3>
                           <div className="flex items-center justify-between pt-3 border-t border-zinc-800/60 text-[10px] font-mono text-zinc-500">
                             <span>{postCount} {postCount === 1 ? 'FRAGMENT' : 'FRAGMENTS'}</span>
-                            <span className="text-zinc-600">VOL.{index + 1}</span>
+                            <span className="text-zinc-600">ISSUE #{zines.length - index}</span>
                           </div>
                         </div>
                       </div>
