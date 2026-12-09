@@ -8,12 +8,9 @@ import {
   UploadCloud,
   ArrowLeft,
   Loader2,
-  FileText,
   Image as ImageIcon,
-  Film,
   Music,
   Box,
-  CheckCircle2,
   X,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -35,13 +32,17 @@ export default function SubmitPage() {
   const [mediaType, setMediaType] = useState<MediaType>('image');
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
+  // 音声用のジャケ写（任意）
+  const [coverFile, setCoverFile] = useState<File | null>(null);
+  const [coverPreviewUrl, setCoverPreviewUrl] = useState<string | null>(null);
+
   const [isDragging, setIsDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const coverInputRef = useRef<HTMLInputElement>(null);
 
-  // 公開中のZINE（最新週順）を取得
   useEffect(() => {
     const fetchZines = async () => {
       const { data } = await supabase
@@ -52,13 +53,12 @@ export default function SubmitPage() {
 
       if (data && data.length > 0) {
         setZines(data);
-        setSelectedZineId(data[0].id); // デフォルトで最新のZINEを選択
+        setSelectedZineId(data[0].id);
       }
     };
     fetchZines();
   }, []);
 
-  // ファイルの種類を MIME タイプまたは拡張子から判定
   const detectMediaType = (file: File): MediaType => {
     const mime = file.type;
     const name = file.name.toLowerCase();
@@ -68,7 +68,6 @@ export default function SubmitPage() {
     if (mime.startsWith('audio/')) return 'audio';
     if (name.endsWith('.glb') || name.endsWith('.gltf')) return 'model_3d';
 
-    // 拡張子からのフォールバック判定
     if (/\.(jpg|jpeg|png|webp|gif)$/i.test(name)) return 'image';
     if (/\.(mp4|webm|mov)$/i.test(name)) return 'video';
     if (/\.(mp3|wav|m4a|aac|ogg)$/i.test(name)) return 'audio';
@@ -81,12 +80,23 @@ export default function SubmitPage() {
     setMediaType(type);
     setFile(selectedFile);
 
+    if (type !== 'audio') {
+      setCoverFile(null);
+      setCoverPreviewUrl(null);
+    }
+
     if (type === 'image' || type === 'video' || type === 'audio') {
       const url = URL.createObjectURL(selectedFile);
       setPreviewUrl(url);
     } else {
-      setPreviewUrl(null); // 3Dアセットはファイル情報のみプレビュー
+      setPreviewUrl(null);
     }
+  };
+
+  const handleCoverProcess = (selectedCover: File) => {
+    if (!selectedCover.type.startsWith('image/')) return;
+    setCoverFile(selectedCover);
+    setCoverPreviewUrl(URL.createObjectURL(selectedCover));
   };
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -112,13 +122,27 @@ export default function SubmitPage() {
     }
   };
 
+  const handleCoverChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      handleCoverProcess(e.target.files[0]);
+    }
+  };
+
   const clearFile = () => {
     setFile(null);
     setPreviewUrl(null);
+    setCoverFile(null);
+    setCoverPreviewUrl(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
+    if (coverInputRef.current) coverInputRef.current.value = '';
   };
 
-  // 寄稿送信
+  const clearCover = () => {
+    setCoverFile(null);
+    setCoverPreviewUrl(null);
+    if (coverInputRef.current) coverInputRef.current.value = '';
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!file || !selectedZineId || !title.trim()) return;
@@ -127,14 +151,14 @@ export default function SubmitPage() {
     setUploadProgress(10);
 
     try {
-      // 1. Storageへのファイルアップロード
+      // 1. メインメディアのアップロード
       const fileExt = file.name.split('.').pop() || 'bin';
       const cleanFileName = `${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${fileExt}`;
       const filePath = `contributions/${cleanFileName}`;
 
-      setUploadProgress(40);
+      setUploadProgress(35);
 
-      const { data: uploadData, error: uploadError } = await supabase.storage
+      const { error: uploadError } = await supabase.storage
         .from('zine-media')
         .upload(filePath, file, {
           cacheControl: '3600',
@@ -143,16 +167,39 @@ export default function SubmitPage() {
 
       if (uploadError) throw uploadError;
 
-      setUploadProgress(70);
-
-      // 公開URLの取得
       const { data: publicUrlData } = supabase.storage
         .from('zine-media')
         .getPublicUrl(filePath);
 
       const mediaUrl = publicUrlData.publicUrl;
+      let coverUrl: string | null = null;
 
-      // 2. posts テーブルへのレコード挿入
+      // 2. 音声かつジャケ写がある場合は追加アップロード
+      if (mediaType === 'audio' && coverFile) {
+        setUploadProgress(60);
+        const coverExt = coverFile.name.split('.').pop() || 'jpg';
+        const cleanCoverName = `${Date.now()}_cover_${Math.random().toString(36).substring(2, 8)}.${coverExt}`;
+        const coverPath = `covers/${cleanCoverName}`;
+
+        const { error: coverUploadError } = await supabase.storage
+          .from('zine-media')
+          .upload(coverPath, coverFile, {
+            cacheControl: '3600',
+            upsert: false,
+          });
+
+        if (coverUploadError) throw coverUploadError;
+
+        const { data: coverUrlData } = supabase.storage
+          .from('zine-media')
+          .getPublicUrl(coverPath);
+
+        coverUrl = coverUrlData.publicUrl;
+      }
+
+      setUploadProgress(80);
+
+      // 3. posts テーブルへ保存
       const { error: postError } = await supabase.from('posts').insert([
         {
           zine_id: selectedZineId,
@@ -161,6 +208,7 @@ export default function SubmitPage() {
           caption: caption.trim() || null,
           media_type: mediaType,
           media_url: mediaUrl,
+          cover_url: coverUrl,
         },
       ]);
 
@@ -168,7 +216,6 @@ export default function SubmitPage() {
 
       setUploadProgress(100);
 
-      // 投稿完了後、そのZINEの見開きビューアへ遷移
       setTimeout(() => {
         router.push(`/zine/${selectedZineId}`);
       }, 600);
@@ -181,7 +228,6 @@ export default function SubmitPage() {
 
   return (
     <main className="min-h-screen bg-[#060608] text-zinc-100 flex flex-col justify-between p-6 md:p-12 relative selection:bg-zinc-800">
-      {/* 上部ヘッダー */}
       <header className="max-w-2xl w-full mx-auto flex items-center justify-between pb-8 border-b border-zinc-900/90">
         <Link
           href="/"
@@ -194,7 +240,6 @@ export default function SubmitPage() {
         </span>
       </header>
 
-      {/* 投稿フォームコンテナ */}
       <div className="max-w-2xl w-full mx-auto my-8 flex-1">
         <div className="mb-8 space-y-1">
           <h1 className="text-2xl font-light tracking-wide text-zinc-100">作品を寄稿する</h1>
@@ -204,7 +249,6 @@ export default function SubmitPage() {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6 font-sans">
-          {/* 寄稿先のZINE選択 */}
           <div className="space-y-2">
             <label className="text-xs font-mono text-zinc-400 uppercase tracking-wider block">
               TARGET ISSUE / 収録先の号
@@ -223,7 +267,7 @@ export default function SubmitPage() {
             </select>
           </div>
 
-          {/* マルチメディア・ドラッグ＆ドロップエリア */}
+          {/* メインメディアアップロード */}
           <div className="space-y-2">
             <div className="flex justify-between items-center">
               <label className="text-xs font-mono text-zinc-400 uppercase tracking-wider">
@@ -239,7 +283,7 @@ export default function SubmitPage() {
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
               onClick={() => !file && fileInputRef.current?.click()}
-              className={`relative border-2 border-dashed rounded-xl p-6 transition-all duration-200 text-center flex flex-col items-center justify-center min-h-[220px] ${
+              className={`relative border-2 border-dashed rounded-xl p-6 transition-all duration-200 text-center flex flex-col items-center justify-center min-h-[200px] ${
                 isDragging
                   ? 'border-amber-400/80 bg-amber-950/10'
                   : file
@@ -250,14 +294,13 @@ export default function SubmitPage() {
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/*,video/mp4,video/webm,audio/mp3,audio/wav,audio/m4a,.glb,.gltf"
+                accept="image/*,video/mp4,video/webm,audio/mp3,audio/wav,audio/m4a,audio/mpeg,audio/x-m4a,.glb,.gltf"
                 onChange={handleFileChange}
                 className="hidden"
               />
 
               {file ? (
                 <div className="w-full flex flex-col items-center space-y-4">
-                  {/* プレビュー表示 */}
                   <div className="relative max-h-52 max-w-full rounded-lg overflow-hidden border border-zinc-800 bg-black/60 flex items-center justify-center p-2">
                     {mediaType === 'image' && previewUrl && (
                       <img
@@ -276,8 +319,8 @@ export default function SubmitPage() {
                     )}
 
                     {mediaType === 'audio' && previewUrl && (
-                      <div className="py-6 px-4 w-64 text-center space-y-2">
-                        <Music className="w-8 h-8 mx-auto text-amber-400/80 animate-pulse" />
+                      <div className="py-5 px-4 w-64 text-center space-y-2">
+                        <Music className="w-7 h-7 mx-auto text-amber-400/80 animate-pulse" />
                         <audio src={previewUrl} controls className="w-full h-8" />
                       </div>
                     )}
@@ -303,7 +346,6 @@ export default function SubmitPage() {
                     </button>
                   </div>
 
-                  {/* 認識されたファイル属性 */}
                   <div className="flex items-center gap-2 text-xs font-mono text-zinc-400">
                     <span className="px-2 py-0.5 rounded bg-zinc-800 text-[10px] uppercase font-semibold text-zinc-300">
                       {mediaType}
@@ -324,13 +366,80 @@ export default function SubmitPage() {
                       ファイルをドラッグ＆ドロップ、またはクリックして選択
                     </p>
                     <p className="text-[10px] font-mono text-zinc-500">
-                      PNG, JPG, MP4, MP3, WAV, GLB (Max 50MB)
+                      PNG, JPG, MP4, MP3, M4A, WAV, GLB
                     </p>
                   </div>
                 </div>
               )}
             </div>
           </div>
+
+          {/* 音声ファイルが選ばれた時だけ出現する「ジャケ写（任意）」スロット */}
+          <AnimatePresence>
+            {file && mediaType === 'audio' && (
+              <motion.div
+                initial={{ opacity: 0, height: 0, y: -8 }}
+                animate={{ opacity: 1, height: 'auto', y: 0 }}
+                exit={{ opacity: 0, height: 0, y: -8 }}
+                transition={{ duration: 0.3 }}
+                className="overflow-hidden"
+              >
+                <div className="p-4 rounded-xl border border-zinc-800/90 bg-[#0b0b0e] space-y-3">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-mono text-zinc-300 uppercase tracking-wider flex items-center gap-1.5">
+                      <ImageIcon size={13} className="text-amber-400" />
+                      <span>JACKET COVER ART / ジャケ写（任意）</span>
+                    </label>
+                    <span className="text-[10px] font-mono text-zinc-500">
+                      未設定の場合は黒レコード盤のみ
+                    </span>
+                  </div>
+
+                  <input
+                    ref={coverInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleCoverChange}
+                    className="hidden"
+                  />
+
+                  {coverPreviewUrl ? (
+                    <div className="flex items-center gap-4">
+                      <div className="relative w-20 h-20 rounded-md overflow-hidden border border-zinc-700 bg-black flex-shrink-0">
+                        <img
+                          src={coverPreviewUrl}
+                          alt="Cover preview"
+                          className="w-full h-full object-cover"
+                        />
+                        <button
+                          type="button"
+                          onClick={clearCover}
+                          className="absolute top-1 right-1 p-1 rounded-full bg-black/80 text-zinc-300 hover:text-white"
+                        >
+                          <X size={11} />
+                        </button>
+                      </div>
+                      <div className="text-xs font-mono text-zinc-400 space-y-1">
+                        <p className="text-zinc-200 truncate max-w-[240px]">{coverFile?.name}</p>
+                        <p className="text-[10px] text-zinc-500">
+                          レコードジャケットとして見開きに表示されます
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => coverInputRef.current?.click()}
+                      className="w-full py-3 px-4 rounded-lg border border-dashed border-zinc-800 hover:border-zinc-600 bg-[#0f0f13] text-xs font-mono text-zinc-400 hover:text-zinc-200 transition flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <ImageIcon size={14} />
+                      <span>音源に合わせたジャケット画像を追加する</span>
+                    </button>
+                  )}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {/* 作品情報フォーム */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -342,7 +451,7 @@ export default function SubmitPage() {
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="例: 白昼夢の断片"
+                placeholder="例: early pick up"
                 required
                 className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-lg px-4 py-2.5 text-xs font-sans placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 transition"
               />
@@ -375,7 +484,6 @@ export default function SubmitPage() {
             />
           </div>
 
-          {/* 送信ボタン */}
           <button
             type="submit"
             disabled={!file || !title.trim() || uploading}
