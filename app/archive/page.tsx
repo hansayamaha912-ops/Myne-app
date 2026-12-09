@@ -26,6 +26,7 @@ const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 export default function MyArchivePage() {
   const supabase = createClient();
   const [clientId, setClientId] = useState<string>('');
+  const [nowMs, setNowMs] = useState<number>(0);
   const [activeTab, setActiveTab] = useState<'posts' | 'starred'>('posts');
 
   const [myPosts, setMyPosts] = useState<any[]>([]);
@@ -48,16 +49,19 @@ export default function MyArchivePage() {
   const coverInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    const currentNow = Date.now();
+    setNowMs(currentNow);
+
     let storedId = localStorage.getItem('zine_client_id');
     if (!storedId) {
-      storedId = 'client_' + Math.random().toString(36).substring(2) + Date.now().toString(36);
+      storedId = 'client_' + Math.random().toString(36).substring(2) + currentNow.toString(36);
       localStorage.setItem('zine_client_id', storedId);
     }
     setClientId(storedId);
-    fetchArchiveData(storedId);
+    fetchArchiveData(storedId, currentNow);
   }, []);
 
-  const fetchArchiveData = async (cid: string) => {
+  const fetchArchiveData = async (cid: string, currentTimeMs: number) => {
     setLoading(true);
     try {
       // 1. 自分が寄稿した作品一覧
@@ -71,9 +75,8 @@ export default function MyArchivePage() {
       setMyPosts(postsList);
 
       // 2. 7日経過した作品のみ STARRED の合計数を集計（7日未満は一切集計を見せない）
-      const now = Date.now();
       const maturedPostIds = postsList
-        .filter((p) => now - new Date(p.created_at).getTime() >= SEVEN_DAYS_MS)
+        .filter((p) => currentTimeMs - new Date(p.created_at).getTime() >= SEVEN_DAYS_MS)
         .map((p) => p.id);
 
       if (maturedPostIds.length > 0) {
@@ -118,11 +121,11 @@ export default function MyArchivePage() {
     }
   };
 
-  // 7日経過済み作品と、未開封通知の判定
-  const nowMs = Date.now();
-  const maturedPosts = myPosts.filter(
-    (p) => nowMs - new Date(p.created_at).getTime() >= SEVEN_DAYS_MS
-  );
+  // 7日経過済み作品と、未開封通知の判定（nowMs がセットされた後に評価）
+  const maturedPosts =
+    nowMs > 0
+      ? myPosts.filter((p) => nowMs - new Date(p.created_at).getTime() >= SEVEN_DAYS_MS)
+      : [];
   const unreadDigestPosts = maturedPosts.filter((p) => !p.digest_read_at);
   const totalMaturedStars = maturedPosts.reduce(
     (sum, p) => sum + (starCounts[p.id] || 0),
@@ -165,7 +168,7 @@ export default function MyArchivePage() {
 
     if (error) {
       alert('状態の更新に失敗しました');
-      fetchArchiveData(clientId);
+      fetchArchiveData(clientId, Date.now());
     }
   };
 
@@ -182,7 +185,7 @@ export default function MyArchivePage() {
 
     if (error) {
       alert('削除に失敗しました');
-      fetchArchiveData(clientId);
+      fetchArchiveData(clientId, Date.now());
     }
   };
 
@@ -245,7 +248,7 @@ export default function MyArchivePage() {
       if (error) throw error;
 
       setEditingPost(null);
-      fetchArchiveData(clientId);
+      fetchArchiveData(clientId, Date.now());
     } catch (err: any) {
       alert('更新に失敗しました: ' + (err.message || ''));
     } finally {
@@ -415,7 +418,7 @@ export default function MyArchivePage() {
           ) : (
             <div className="space-y-4">
               {myPosts.map((post) => {
-                const elapsedMs = nowMs - new Date(post.created_at).getTime();
+                const elapsedMs = nowMs > 0 ? nowMs - new Date(post.created_at).getTime() : 0;
                 const isMatured = elapsedMs >= SEVEN_DAYS_MS;
                 const remainingDays = Math.max(
                   1,
@@ -454,16 +457,17 @@ export default function MyArchivePage() {
                               HIDDEN
                             </span>
                           )}
-                          {/* 7日経過後のみ個人用STARRED数を解禁、それまでは残り日数を表示 */}
-                          {isMatured ? (
-                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-400/10 text-amber-300 border border-amber-400/30 flex items-center gap-1">
-                              <Star size={9} className="fill-amber-300" />
-                              {starCounts[post.id] || 0} STARRED
-                            </span>
-                          ) : (
-                            <span className="text-[10px] font-mono text-zinc-500 flex items-center gap-1">
-                              <Clock size={10} /> まとめ通知まであと{remainingDays}日
-                            </span>
+                          {nowMs > 0 && (
+                            isMatured ? (
+                              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-400/10 text-amber-300 border border-amber-400/30 flex items-center gap-1">
+                                <Star size={9} className="fill-amber-300" />
+                                {starCounts[post.id] || 0} STARRED
+                              </span>
+                            ) : (
+                              <span className="text-[10px] font-mono text-zinc-500 flex items-center gap-1">
+                                <Clock size={10} /> まとめ通知まであと{remainingDays}日
+                              </span>
+                            )
                           )}
                         </div>
                         <h3 className="text-sm font-medium text-zinc-100 truncate">{post.title}</h3>
