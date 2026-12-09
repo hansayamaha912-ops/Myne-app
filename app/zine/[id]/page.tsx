@@ -216,10 +216,9 @@ function ZineViewerContent() {
           .eq('id', id)
           .single();
 
-        // 非表示（is_hidden = true）の作品を除外して取得
         const { data: postsData } = await supabase
           .from('posts')
-          .select('id, zine_id, title, author_name, caption, media_type, media_url, cover_url, is_hidden, created_at')
+          .select('id, zine_id, title, author_name, location, caption, media_type, media_url, cover_url, is_hidden, created_at')
           .eq('zine_id', id)
           .eq('is_hidden', false)
           .order('created_at', { ascending: true });
@@ -280,7 +279,6 @@ function ZineViewerContent() {
     }
   };
 
-  // 通報処理（24時間以内に3回通報されたら自動非表示）
   const handleReportPost = async () => {
     if (!currentPost || !clientId) return;
     const postId = currentPost.id;
@@ -295,7 +293,6 @@ function ZineViewerContent() {
     try {
       setReportedPosts((prev) => ({ ...prev, [postId]: true }));
 
-      // 1. 通報レコードを記録
       await supabase.from('post_reports').insert([
         {
           post_id: postId,
@@ -303,7 +300,6 @@ function ZineViewerContent() {
         },
       ]);
 
-      // 2. 直近24時間の通報件数を集計
       const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
       const { count } = await supabase
         .from('post_reports')
@@ -311,7 +307,6 @@ function ZineViewerContent() {
         .eq('post_id', postId)
         .gte('created_at', twentyFourHoursAgo);
 
-      // 3. 3回以上に達したら自動で非表示化
       if (count !== null && count >= 3) {
         await supabase
           .from('posts')
@@ -551,9 +546,9 @@ function ZineViewerContent() {
                   </a>
                 </motion.div>
 
-                {/* 奥付・タイポグラフィ ＋ 控えめな通報フラグ */}
+                {/* 奥付・タイポグラフィ（LOCATION ＆ CONTRIBUTOR） */}
                 <div className="mt-4 pt-3 border-t border-zinc-800/80 flex justify-between items-end gap-4 z-10">
-                  <div className="space-y-0.5 max-w-[65%]">
+                  <div className="space-y-0.5 max-w-[62%]">
                     <div className="flex items-center gap-2">
                       <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest block">
                         NO. {(currentIndex + 1).toString().padStart(2, '0')}
@@ -574,10 +569,10 @@ function ZineViewerContent() {
                     )}
                   </div>
 
-                  <div className="flex items-end gap-3 flex-shrink-0 font-mono">
+                  <div className="flex items-end gap-2.5 flex-shrink-0 font-mono">
                     <div className="text-right">
                       <span className="text-[9px] text-zinc-500 uppercase tracking-wider block">
-                        CONTRIBUTOR
+                        {currentPost.location ? `${currentPost.location}` : 'CONTRIBUTOR'}
                       </span>
                       <span className="text-xs font-semibold text-zinc-300">
                         {currentPost.author_name}

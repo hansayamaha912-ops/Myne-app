@@ -1,5 +1,7 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 
+export const MAX_POSTS_PER_ZINE = 50;
+
 /**
  * 日本時間（JST）基準で現在のISO週番号と年を算出する（毎週月曜 0:00 JST 切り替え）
  */
@@ -10,9 +12,7 @@ export function getCurrentJstWeekInfo() {
   const target = new Date(
     Date.UTC(jstNow.getUTCFullYear(), jstNow.getUTCMonth(), jstNow.getUTCDate())
   );
-  // 月曜=1 〜 日曜=7
   const dayNum = target.getUTCDay() || 7;
-  // ISO-8601基準：その週の木曜日が属する年を「発行年」とする
   target.setUTCDate(target.getUTCDate() + 4 - dayNum);
 
   const issueYear = target.getUTCFullYear();
@@ -25,54 +25,79 @@ export function getCurrentJstWeekInfo() {
 }
 
 /**
- * 今週のZINEが存在するか確認し、未作成であれば自動創刊してレコードを返す
+ * 今週のZINEを確認し、未作成ならVOL.01を創刊。
+ * すでに50作品に達している場合は自動で次の分冊（VOL.02〜）を創刊して返す。
  */
-export async function ensureCurrentWeeklyZine(
-  supabase: SupabaseClient,
-  region: string = 'TOKYO'
-) {
+export async function ensureCurrentWeeklyZine(supabase: SupabaseClient) {
   const { issueYear, issueWeek } = getCurrentJstWeekInfo();
+  const weekStr = issueWeek.toString().padStart(2, '0');
 
-  // 1. すでに今週の号が存在するか確認（大文字・小文字を区別せず検索）
-  const { data: existing } = await supabase
+  // 1. 今週発行されている全ボリュームを番号順に取得
+  const { data: issues } = await supabase
     .from('zines')
     .select('*')
-    .ilike('region', region)
     .eq('issue_year', issueYear)
     .eq('issue_week', issueWeek)
-    .maybeSingle();
+    .order('volume', { ascending: true });
 
-  if (existing) {
-    return existing;
+  // 2. まだ1冊もなければ VOL.01 を創刊
+  if (!issues || issues.length === 0) {
+    return await createVolumeIssue(supabase, issueYear, issueWeek, weekStr, 1);
   }
 
-  // 2. 存在しない場合は自動創刊（同時アクセス時は ignoreDuplicates で安全にスキップ）
-  const weekStr = issueWeek.toString().padStart(2, '0');
-  const title = `${region} / ${issueYear} WEEK ${weekStr}`;
+  // 3. 最新ボリュームの収録作品数をカウント
+  const latestIssue = issues[issues.length - 1];
+  const { count } = await supabase
+    .from('posts')
+    .select('*', { count: 'exact', head: true })
+    .eq('zine_id', latestIssue.id)
+    .eq('is_hidden', false);
+
+  const currentCount = count || 0;
+
+  // 4. 上限（50作品）未満なら、そのまま現在のボリュームを受け付け対象として返す
+  if (currentCount < MAX_POSTS_PER_ZINE) {
+    return { ...latestIssue, currentCount };
+  }
+
+  // 5. 50作品に達していたら次のボリュームを自動創刊
+  const nextVolume = (latestIssue.volume || 1) + 1;
+  return await createVolumeIssue(supabase, issueYear, issueWeek, weekStr, nextVolume);
+}
+
+async function createVolumeIssue(
+  supabase: SupabaseClient,
+  issueYear: number,
+  issueWeek: number,
+  weekStr: string,
+  volume: number
+) {
+  const volStr = volume.toString().padStart(2, '0');
+  const title = `${issueYear} WEEK ${weekStr} / VOL.${volStr}`;
 
   await supabase.from('zines').upsert(
     [
       {
         title,
-        region,
+        region: 'GLOBAL',
         issue_year: issueYear,
         issue_week: issueWeek,
+        volume,
       },
     ],
     {
-      onConflict: 'region,issue_year,issue_week',
+      onConflict: 'issue_year,issue_week,volume',
       ignoreDuplicates: true,
     }
   );
 
-  // 3. 確定した今週号を取得して返す
   const { data: created } = await supabase
     .from('zines')
     .select('*')
-    .eq('region', region)
     .eq('issue_year', issueYear)
     .eq('issue_week', issueWeek)
+    .eq('volume', volume)
     .single();
 
-  return created;
+  return { ...created, currentCount: 0 };
 }

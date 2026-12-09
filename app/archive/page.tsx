@@ -34,13 +34,13 @@ export default function MyArchivePage() {
   const [starCounts, setStarCounts] = useState<{ [postId: string]: number }>({});
   const [loading, setLoading] = useState(true);
 
-  // 1週間まとめ通知の開封ステート
   const [isDigestOpen, setIsDigestOpen] = useState(false);
 
   // 編集モーダル用ステート
   const [editingPost, setEditingPost] = useState<any | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editAuthor, setEditAuthor] = useState('');
+  const [editLocation, setEditLocation] = useState('');
   const [editCaption, setEditCaption] = useState('');
   const [newCoverFile, setNewCoverFile] = useState<File | null>(null);
   const [newCoverPreview, setNewCoverPreview] = useState<string | null>(null);
@@ -64,17 +64,15 @@ export default function MyArchivePage() {
   const fetchArchiveData = async (cid: string, currentTimeMs: number) => {
     setLoading(true);
     try {
-      // 1. 自分が寄稿した作品一覧
       const { data: ownData } = await supabase
         .from('posts')
-        .select('*, zines(title, issue_week, issue_year)')
+        .select('*, zines(title, issue_week, issue_year, volume)')
         .eq('client_id', cid)
         .order('created_at', { ascending: false });
 
       const postsList = ownData || [];
       setMyPosts(postsList);
 
-      // 2. 7日経過した作品のみ STARRED の合計数を集計（7日未満は一切集計を見せない）
       const maturedPostIds = postsList
         .filter((p) => currentTimeMs - new Date(p.created_at).getTime() >= SEVEN_DAYS_MS)
         .map((p) => p.id);
@@ -95,7 +93,6 @@ export default function MyArchivePage() {
         setStarCounts({});
       }
 
-      // 3. 自分が STARRED した作品一覧
       const { data: likesData } = await supabase
         .from('post_likes')
         .select('post_id')
@@ -105,7 +102,7 @@ export default function MyArchivePage() {
         const postIds = likesData.map((l) => l.post_id);
         const { data: starredData } = await supabase
           .from('posts')
-          .select('*, zines(title, issue_week, issue_year)')
+          .select('*, zines(title, issue_week, issue_year, volume)')
           .in('id', postIds)
           .eq('is_hidden', false)
           .order('created_at', { ascending: false });
@@ -121,7 +118,6 @@ export default function MyArchivePage() {
     }
   };
 
-  // 7日経過済み作品と、未開封通知の判定（nowMs がセットされた後に評価）
   const maturedPosts =
     nowMs > 0
       ? myPosts.filter((p) => nowMs - new Date(p.created_at).getTime() >= SEVEN_DAYS_MS)
@@ -132,7 +128,6 @@ export default function MyArchivePage() {
     0
   );
 
-  // まとめレターを開封する処理
   const handleOpenDigest = async () => {
     setIsDigestOpen(true);
 
@@ -193,6 +188,7 @@ export default function MyArchivePage() {
     setEditingPost(post);
     setEditTitle(post.title);
     setEditAuthor(post.author_name || '');
+    setEditLocation(post.location || '');
     setEditCaption(post.caption || '');
     setNewCoverFile(null);
     setNewCoverPreview(post.cover_url || null);
@@ -239,6 +235,7 @@ export default function MyArchivePage() {
         .update({
           title: editTitle.trim(),
           author_name: editAuthor.trim() || 'ANONYMOUS',
+          location: editLocation.trim() ? editLocation.trim().toUpperCase() : null,
           caption: editCaption.trim() || null,
           cover_url: updatedCoverUrl,
         })
@@ -259,7 +256,6 @@ export default function MyArchivePage() {
   return (
     <main className="min-h-screen bg-[#060608] text-zinc-100 flex flex-col justify-between p-6 md:p-12 relative selection:bg-zinc-800">
       <div className="max-w-4xl w-full mx-auto flex-1">
-        {/* ヘッダー */}
         <header className="flex items-center justify-between pb-8 border-b border-zinc-900/90">
           <Link
             href="/"
@@ -272,7 +268,6 @@ export default function MyArchivePage() {
           </span>
         </header>
 
-        {/* 1週間後のSTARREDまとめ通知レター（7日経過した作品がある場合のみ出現） */}
         {!loading && maturedPosts.length > 0 && (
           <div className="mt-8">
             {!isDigestOpen ? (
@@ -366,7 +361,6 @@ export default function MyArchivePage() {
           </div>
         )}
 
-        {/* タイトルとタブ切り替え */}
         <div className="mt-8 mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div className="space-y-1">
             <h1 className="text-2xl font-light tracking-wide text-zinc-100">個人の保管庫</h1>
@@ -402,7 +396,6 @@ export default function MyArchivePage() {
           </div>
         </div>
 
-        {/* コンテンツ一覧 */}
         {loading ? (
           <div className="h-64 flex items-center justify-center text-zinc-600">
             <Loader2 size={20} className="animate-spin" />
@@ -452,6 +445,11 @@ export default function MyArchivePage() {
                           <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 uppercase">
                             {post.media_type}
                           </span>
+                          {post.location && (
+                            <span className="text-[10px] font-mono text-zinc-400">
+                              {post.location}
+                            </span>
+                          )}
                           {post.is_hidden && (
                             <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-950/60 text-amber-400 border border-amber-800/50">
                               HIDDEN
@@ -597,14 +595,26 @@ export default function MyArchivePage() {
                   />
                 </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-mono text-zinc-400 uppercase">CONTRIBUTOR</label>
-                  <input
-                    type="text"
-                    value={editAuthor}
-                    onChange={(e) => setEditAuthor(e.target.value)}
-                    className="w-full bg-[#09090c] border border-zinc-800 rounded-lg px-3 py-2 text-xs font-mono text-zinc-100 focus:outline-none focus:border-zinc-500"
-                  />
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-mono text-zinc-400 uppercase">CONTRIBUTOR</label>
+                    <input
+                      type="text"
+                      value={editAuthor}
+                      onChange={(e) => setEditAuthor(e.target.value)}
+                      className="w-full bg-[#09090c] border border-zinc-800 rounded-lg px-3 py-2 text-xs font-mono text-zinc-100 focus:outline-none focus:border-zinc-500"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-mono text-zinc-400 uppercase">LOCATION</label>
+                    <input
+                      type="text"
+                      value={editLocation}
+                      onChange={(e) => setEditLocation(e.target.value)}
+                      placeholder="TOKYO, AICHI..."
+                      className="w-full bg-[#09090c] border border-zinc-800 rounded-lg px-3 py-2 text-xs font-mono text-zinc-100 focus:outline-none focus:border-zinc-500"
+                    />
+                  </div>
                 </div>
 
                 <div className="space-y-1.5">

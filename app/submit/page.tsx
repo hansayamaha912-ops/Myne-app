@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '../../src/lib/supabase';
-import { ensureCurrentWeeklyZine } from '../../src/lib/zine-auto';
+import { ensureCurrentWeeklyZine, MAX_POSTS_PER_ZINE } from '../../src/lib/zine-auto';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   UploadCloud,
@@ -15,6 +15,7 @@ import {
   X,
   Check,
   Calendar,
+  MapPin,
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -29,6 +30,7 @@ export default function SubmitPage() {
 
   const [title, setTitle] = useState('');
   const [authorName, setAuthorName] = useState('');
+  const [location, setLocation] = useState('');
   const [caption, setCaption] = useState('');
 
   const [file, setFile] = useState<File | null>(null);
@@ -54,9 +56,8 @@ export default function SubmitPage() {
     }
     setClientId(storedId);
 
-    // 今週のZINEを自動取得・未創刊なら自動作成してバインド
     const initCurrentIssue = async () => {
-      const activeZine = await ensureCurrentWeeklyZine(supabase, 'TOKYO');
+      const activeZine = await ensureCurrentWeeklyZine(supabase);
       if (activeZine) {
         setCurrentZine(activeZine);
       }
@@ -184,12 +185,16 @@ export default function SubmitPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!file || !currentZine || !title.trim()) return;
+    if (!file || !title.trim()) return;
 
     setUploading(true);
     setUploadProgress(10);
 
     try {
+      // 投稿直前にも最新の受け入れ可能ボリュームを確認（50件到達時は自動で次巻へ）
+      const targetZine = await ensureCurrentWeeklyZine(supabase);
+      if (!targetZine) throw new Error('収録先の号を取得できませんでした');
+
       const fileExt = file.name.split('.').pop() || 'bin';
       const cleanFileName = `${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${fileExt}`;
       const filePath = `contributions/${cleanFileName}`;
@@ -238,9 +243,10 @@ export default function SubmitPage() {
 
       const { error: postError } = await supabase.from('posts').insert([
         {
-          zine_id: currentZine.id,
+          zine_id: targetZine.id,
           title: title.trim(),
           author_name: authorName.trim() || 'ANONYMOUS',
+          location: location.trim() ? location.trim().toUpperCase() : null,
           caption: caption.trim() || null,
           media_type: mediaType,
           media_url: mediaUrl,
@@ -255,7 +261,7 @@ export default function SubmitPage() {
       setUploadProgress(100);
 
       setTimeout(() => {
-        router.push(`/zine/${currentZine.id}`);
+        router.push(`/zine/${targetZine.id}`);
       }, 600);
     } catch (err: any) {
       console.error('Submission failed:', err);
@@ -282,7 +288,7 @@ export default function SubmitPage() {
         <div className="mb-8 space-y-1">
           <h1 className="text-2xl font-light tracking-wide text-zinc-100">作品を寄稿する</h1>
           <p className="text-xs text-zinc-500 font-mono">
-            未完成の試作・断片を毎週のZINEに刻む。評価の数は誰にも見えません。
+            未完成の試作・断片を毎週のZINEに刻む。1冊50作品で自動的に次の号へ分冊されます。
           </p>
         </div>
 
@@ -299,9 +305,14 @@ export default function SubmitPage() {
                     <Calendar size={14} className="text-emerald-400" />
                     <span className="font-semibold text-zinc-100">{currentZine.title}</span>
                   </div>
-                  <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-300 border border-emerald-700/50">
-                    ACCEPTING
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] text-zinc-500">
+                      {currentZine.currentCount ?? 0} / {MAX_POSTS_PER_ZINE}
+                    </span>
+                    <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-300 border border-emerald-700/50">
+                      ACCEPTING
+                    </span>
+                  </div>
                 </>
               ) : (
                 <span className="text-zinc-500 flex items-center gap-2">
@@ -502,21 +513,23 @@ export default function SubmitPage() {
             )}
           </AnimatePresence>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <label className="text-xs font-mono text-zinc-400 uppercase tracking-wider block">
-                TITLE / 作品名 <span className="text-amber-400">*</span>
-              </label>
-              <input
-                type="text"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="例: Midnight Sketch"
-                required
-                className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-lg px-4 py-2.5 text-xs font-sans placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 transition"
-              />
-            </div>
+          {/* 作品名 */}
+          <div className="space-y-2">
+            <label className="text-xs font-mono text-zinc-400 uppercase tracking-wider block">
+              TITLE / 作品名 <span className="text-amber-400">*</span>
+            </label>
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="例: Midnight Sketch"
+              required
+              className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-lg px-4 py-2.5 text-xs font-sans placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 transition"
+            />
+          </div>
 
+          {/* 名義 ＆ 拠点・場所（フリー入力） */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <label className="text-xs font-mono text-zinc-400 uppercase tracking-wider block">
                 CONTRIBUTOR / 名義
@@ -526,6 +539,20 @@ export default function SubmitPage() {
                 value={authorName}
                 onChange={(e) => setAuthorName(e.target.value)}
                 placeholder="未入力の場合は ANONYMOUS"
+                className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-lg px-4 py-2.5 text-xs font-mono placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 transition"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-mono text-zinc-400 uppercase tracking-wider flex items-center gap-1">
+                <MapPin size={11} className="text-zinc-500" />
+                <span>LOCATION / 拠点・場所（任意）</span>
+              </label>
+              <input
+                type="text"
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder="例: TOKYO, AICHI, SEOUL, LONDON..."
                 className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-lg px-4 py-2.5 text-xs font-mono placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 transition"
               />
             </div>

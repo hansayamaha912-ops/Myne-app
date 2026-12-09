@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '../src/lib/supabase';
-import { ensureCurrentWeeklyZine, getCurrentJstWeekInfo } from '../src/lib/zine-auto';
+import { ensureCurrentWeeklyZine, getCurrentJstWeekInfo, MAX_POSTS_PER_ZINE } from '../src/lib/zine-auto';
 import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
 import { Plus, BookOpen, Star, Loader2, ArrowRight, ArrowLeft } from 'lucide-react';
@@ -41,15 +41,14 @@ export default function BookshelfPage() {
   useEffect(() => {
     const fetchZines = async () => {
       try {
-        // 1. 今週のZINEが未発行であれば自動創刊する
-        await ensureCurrentWeeklyZine(supabase, 'TOKYO');
+        await ensureCurrentWeeklyZine(supabase);
 
-        // 2. 全号を新しい週順に取得
         const { data: zineList, error: zineError } = await supabase
           .from('zines')
           .select('*')
           .order('issue_year', { ascending: false })
-          .order('issue_week', { ascending: false });
+          .order('issue_week', { ascending: false })
+          .order('volume', { ascending: false });
 
         if (zineError) throw zineError;
 
@@ -72,7 +71,6 @@ export default function BookshelfPage() {
 
         setZines(fullZines);
 
-        // 3. 自分の投稿で「7日経過 & 未開封」のまとめがあるかチェック
         const cid = localStorage.getItem('zine_client_id');
         if (cid) {
           const sevenDaysAgoIso = new Date(Date.now() - SEVEN_DAYS_MS).toISOString();
@@ -208,7 +206,7 @@ export default function BookshelfPage() {
 
                 <div className="relative z-10 flex justify-between items-start">
                   <span className="text-[10px] font-mono tracking-widest text-zinc-400 uppercase bg-black/60 px-2.5 py-1 rounded border border-zinc-800">
-                    {selectedZine.region}
+                    VOL.{(selectedZine.volume || 1).toString().padStart(2, '0')}
                   </span>
                   {!isOpening && (
                     <span className="text-[10px] font-mono text-zinc-300 animate-pulse bg-zinc-900/90 px-3 py-1 rounded-full border border-zinc-700">
@@ -224,7 +222,7 @@ export default function BookshelfPage() {
                   </div>
                   <h3 className="text-xl font-medium text-zinc-100">{selectedZine.title}</h3>
                   <p className="text-xs text-zinc-500 font-mono">
-                    {selectedZine.posts?.length || 0} FRAGMENTS INSIDE
+                    {selectedZine.posts?.length || 0} / {MAX_POSTS_PER_ZINE} FRAGMENTS
                   </p>
                 </div>
               </motion.div>
@@ -246,7 +244,7 @@ export default function BookshelfPage() {
               MYNE
             </Link>
             <p className="text-[10px] font-mono tracking-wider text-zinc-500">
-              WEEKLY DIGITAL ARCHIVE / TOKYO
+              WEEKLY DIGITAL ZINE ARCHIVE
             </p>
           </div>
 
@@ -304,10 +302,11 @@ export default function BookshelfPage() {
                 const postCount = zine.posts?.length || 0;
                 const coverImage =
                   zine.firstPost?.media_type === 'image' ? zine.firstPost?.media_url : null;
-                const isCurrentIssue =
+                const isCurrentWeek =
                   currentWeekInfo &&
                   zine.issue_year === currentWeekInfo.issueYear &&
                   zine.issue_week === currentWeekInfo.issueWeek;
+                const isFull = postCount >= MAX_POSTS_PER_ZINE;
 
                 return (
                   <motion.div
@@ -341,11 +340,16 @@ export default function BookshelfPage() {
                         <div className="relative z-10 flex justify-between items-start">
                           <div className="flex items-center gap-1.5">
                             <span className="text-[10px] font-mono tracking-widest text-zinc-400 uppercase bg-black/60 px-2 py-0.5 rounded border border-zinc-800/80 backdrop-blur-sm">
-                              {zine.region}
+                              VOL.{(zine.volume || 1).toString().padStart(2, '0')}
                             </span>
-                            {isCurrentIssue && (
+                            {isCurrentWeek && !isFull && (
                               <span className="text-[9px] font-mono tracking-widest text-emerald-300 uppercase bg-emerald-950/80 px-2 py-0.5 rounded border border-emerald-700/50">
                                 NOW OPEN
+                              </span>
+                            )}
+                            {isFull && (
+                              <span className="text-[9px] font-mono tracking-widest text-zinc-400 uppercase bg-zinc-900/90 px-2 py-0.5 rounded border border-zinc-700/60">
+                                FULL
                               </span>
                             )}
                           </div>
@@ -363,7 +367,7 @@ export default function BookshelfPage() {
                             {zine.title}
                           </h3>
                           <div className="flex items-center justify-between pt-3 border-t border-zinc-800/60 text-[10px] font-mono text-zinc-500">
-                            <span>{postCount} {postCount === 1 ? 'FRAGMENT' : 'FRAGMENTS'}</span>
+                            <span>{postCount} / {MAX_POSTS_PER_ZINE} FRAGMENTS</span>
                             <span className="text-zinc-600">ISSUE #{zines.length - index}</span>
                           </div>
                         </div>
@@ -383,7 +387,7 @@ export default function BookshelfPage() {
             <span>Unfinished Works & Serotonin Archive</span>
           </div>
           <div className="flex items-center gap-6">
-            <span>Tokyo Issue</span>
+            <span>50 Fragments / Vol</span>
             <span>Weekly Release</span>
           </div>
         </footer>
