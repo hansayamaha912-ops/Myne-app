@@ -59,7 +59,6 @@ export default function SubmitPage() {
     fetchZines();
   }, []);
 
-  // ファイルの種類を判別（.webm は映像トラックの有無を検査して音声か動画かを自動判定）
   const detectMediaType = async (targetFile: File): Promise<MediaType> => {
     const mime = targetFile.type.toLowerCase();
     const name = targetFile.name.toLowerCase();
@@ -67,7 +66,6 @@ export default function SubmitPage() {
     if (name.endsWith('.glb') || name.endsWith('.gltf')) return 'model_3d';
     if (mime.startsWith('image/') || /\.(jpg|jpeg|png|webp|gif)$/i.test(name)) return 'image';
 
-    // .webm や .ogg は映像トラックがない場合（ボイスレコーダー等）は audio として扱う
     if (mime.includes('webm') || mime.includes('ogg') || /\.(webm|ogg)$/i.test(name)) {
       if (mime.startsWith('audio/')) return 'audio';
 
@@ -195,12 +193,12 @@ export default function SubmitPage() {
       const mediaUrl = publicUrlData.publicUrl;
       let coverUrl: string | null = null;
 
-      // 2. 音声かつジャケ写がある場合は追加アップロード
+      // 2. 音声かつジャケ写がある場合は同じ contributions/ フォルダへ確実に保存
       if (mediaType === 'audio' && coverFile) {
         setUploadProgress(60);
         const coverExt = coverFile.name.split('.').pop() || 'jpg';
-        const cleanCoverName = `${Date.now()}_cover_${Math.random().toString(36).substring(2, 8)}.${coverExt}`;
-        const coverPath = `covers/${cleanCoverName}`;
+        const cleanCoverName = `cover_${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${coverExt}`;
+        const coverPath = `contributions/${cleanCoverName}`;
 
         const { error: coverUploadError } = await supabase.storage
           .from('zine-media')
@@ -288,7 +286,6 @@ export default function SubmitPage() {
             </select>
           </div>
 
-          {/* メインメディアアップロード */}
           <div className="space-y-2">
             <div className="flex justify-between items-center">
               <label className="text-xs font-mono text-zinc-400 uppercase tracking-wider">
@@ -395,7 +392,6 @@ export default function SubmitPage() {
             </div>
           </div>
 
-          {/* 音声ファイルが選ばれた時だけ出現する「ジャケ写（任意）」スロット */}
           <AnimatePresence>
             {file && mediaType === 'audio' && (
               <motion.div
@@ -462,7 +458,6 @@ export default function SubmitPage() {
             )}
           </AnimatePresence>
 
-          {/* 作品情報フォーム */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <label className="text-xs font-mono text-zinc-400 uppercase tracking-wider block">
@@ -472,7 +467,7 @@ export default function SubmitPage() {
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="例: early pick up"
+                placeholder="例: Escape Cats"
                 required
                 className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-lg px-4 py-2.5 text-xs font-sans placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 transition"
               />
