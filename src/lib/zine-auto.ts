@@ -33,11 +33,11 @@ export async function ensureCurrentWeeklyZine(
 ) {
   const { issueYear, issueWeek } = getCurrentJstWeekInfo();
 
-  // 1. すでに今週の号が存在するか確認
+  // 1. すでに今週の号が存在するか確認（大文字・小文字を区別せず検索）
   const { data: existing } = await supabase
     .from('zines')
     .select('*')
-    .eq('region', region)
+    .ilike('region', region)
     .eq('issue_year', issueYear)
     .eq('issue_week', issueWeek)
     .maybeSingle();
