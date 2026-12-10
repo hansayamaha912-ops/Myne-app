@@ -280,11 +280,14 @@ export default function BookshelfPage() {
 
       <div className="max-w-6xl w-full mx-auto px-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(2rem+env(safe-area-inset-bottom))] md:py-12 flex flex-col min-h-screen justify-between">
         <header className="flex justify-between items-center pb-8 border-b border-zinc-900/80">
-          <div className="space-y-1">
-            <Link href="/" className="text-xl font-light tracking-[0.25em] text-zinc-100 hover:text-white transition">
+          <div className="flex flex-col">
+            <Link
+              href="/"
+              className="text-2xl sm:text-3xl font-normal tracking-[0.32em] text-white hover:text-zinc-200 transition leading-none"
+            >
               MYNE
             </Link>
-            <p className="text-[10px] font-mono tracking-wider text-zinc-500">
+            <p className="mt-2.5 text-[9px] font-mono tracking-[0.2em] text-zinc-500 uppercase">
               DIGITAL ZINE ARCHIVE
             </p>
           </div>
