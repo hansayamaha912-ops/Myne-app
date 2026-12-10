@@ -287,11 +287,8 @@ export default function SubmitPage() {
       </header>
 
       <div className="max-w-2xl w-full mx-auto my-8 flex-1">
-        <div className="mb-8 space-y-1">
+        <div className="mb-8">
           <h1 className="text-2xl font-light tracking-wide text-zinc-100">作品を寄稿する</h1>
-          <p className="text-xs text-zinc-500 font-mono">
-            未完成の試作・断片を毎週のZINEに刻む。1冊50作品で自動的に次の号へ分冊されます。
-          </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6 font-sans">
@@ -524,7 +521,7 @@ export default function SubmitPage() {
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="例: Midnight Sketch"
+              placeholder="例: PLOOT"
               required
               className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-lg px-4 py-2.5 text-xs font-sans placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 transition"
             />
@@ -554,7 +551,7 @@ export default function SubmitPage() {
                 type="text"
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
-                placeholder="例: TOKYO, AICHI, SEOUL, LONDON..."
+                placeholder="例: TOKYO, SEOUL, LONDON..."
                 className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-lg px-4 py-2.5 text-xs font-mono placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 transition"
               />
             </div>
@@ -568,7 +565,7 @@ export default function SubmitPage() {
               value={caption}
               onChange={(e) => setCaption(e.target.value)}
               rows={3}
-              placeholder="ボツになった理由、深夜の着想メモ、制作ツールなど..."
+              placeholder="着想、インスパイアなど..."
               className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-lg p-3 text-xs font-sans placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 transition resize-none"
             />
           </div>
