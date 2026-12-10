@@ -273,11 +273,11 @@ export default function SubmitPage() {
   };
 
   return (
-    <main className="min-h-screen bg-[#060608] text-zinc-100 flex flex-col justify-between p-6 md:p-12 relative selection:bg-zinc-800">
-      <header className="max-w-2xl w-full mx-auto flex items-center justify-between pb-8 border-b border-zinc-900/90">
+    <main className="min-h-screen bg-[#060608] text-zinc-100 flex flex-col justify-between px-6 md:px-12 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] md:py-12 relative selection:bg-zinc-800">
+      <header className="max-w-2xl w-full mx-auto flex items-center justify-between pb-6 border-b border-zinc-900/90">
         <Link
           href="/"
-          className="text-xs font-mono tracking-widest text-zinc-400 hover:text-white transition flex items-center gap-1.5 py-1 px-2.5 rounded hover:bg-zinc-900"
+          className="text-xs font-mono tracking-widest text-zinc-400 hover:text-white transition flex items-center gap-1.5 py-2 px-3 rounded hover:bg-zinc-900"
         >
           <ArrowLeft size={14} /> SHELF
         </Link>

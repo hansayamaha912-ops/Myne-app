@@ -683,8 +683,8 @@ function ZineViewerContent() {
   };
 
   return (
-    <main className="h-screen w-screen bg-[#050507] text-zinc-100 flex flex-col justify-center items-center select-none overflow-hidden relative">
-      <header className="fixed top-0 inset-x-0 h-16 z-[999] bg-[#050507]/95 backdrop-blur-md border-b border-zinc-900/90 px-6 flex items-center justify-between pointer-events-auto">
+    <main className="h-screen w-screen bg-[#050507] text-zinc-100 flex flex-col justify-center items-center select-none overflow-hidden relative pt-[calc(4rem+env(safe-area-inset-top))] pb-[calc(4rem+env(safe-area-inset-bottom))]">
+      <header className="fixed top-0 inset-x-0 pt-[env(safe-area-inset-top)] h-[calc(4rem+env(safe-area-inset-top))] z-[999] bg-[#050507]/95 backdrop-blur-md border-b border-zinc-900/90 px-5 flex items-center justify-between pointer-events-auto">
         <button
           type="button"
           onClick={() => router.push('/')}
@@ -709,7 +709,7 @@ function ZineViewerContent() {
         </button>
       </header>
 
-      <div className="relative w-full max-w-xl aspect-[3/4] max-h-[66vh] flex items-center justify-center [perspective:2200px] z-10 my-auto">
+      <div className="relative w-full max-w-xl aspect-[3/4] max-h-[64vh] flex items-center justify-center [perspective:2200px] z-10 my-auto px-4">
         <div className="absolute inset-x-8 -bottom-6 h-12 bg-black/95 blur-2xl rounded-[100%] pointer-events-none" />
 
         {posts.length === 0 ? (
@@ -983,7 +983,7 @@ function ZineViewerContent() {
         )}
       </AnimatePresence>
 
-      <footer className="fixed bottom-0 inset-x-0 h-16 z-[999] bg-[#050507]/95 backdrop-blur-md border-t border-zinc-900/90 px-6 flex items-center justify-between font-mono text-xs max-w-xl mx-auto pointer-events-auto">
+      <footer className="fixed bottom-0 inset-x-0 pb-[env(safe-area-inset-bottom)] h-[calc(4rem+env(safe-area-inset-bottom))] z-[999] bg-[#050507]/95 backdrop-blur-md border-t border-zinc-900/90 px-5 flex items-center justify-between font-mono text-xs max-w-xl mx-auto pointer-events-auto">
         <button
           type="button"
           onClick={prevSlide}
