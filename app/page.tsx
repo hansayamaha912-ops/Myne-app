@@ -285,7 +285,7 @@ export default function BookshelfPage() {
               MYNE
             </Link>
             <p className="text-[10px] font-mono tracking-wider text-zinc-500">
-              WEEKLY DIGITAL ZINE ARCHIVE
+              DIGITAL ZINE ARCHIVE
             </p>
           </div>
 
@@ -427,7 +427,7 @@ export default function BookshelfPage() {
           <div>
             <span>MYNE © 2026</span>
             <span className="mx-2">·</span>
-            <span>Unfinished Works & Serotonin Archive</span>
+            <span>Serotonin Archive</span>
           </div>
           <div className="flex items-center gap-6">
             <span>50 Fragments / Vol</span>
