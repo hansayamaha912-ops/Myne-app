@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '../../src/lib/supabase';
 import { ensureCurrentWeeklyZine, MAX_POSTS_PER_ZINE } from '../../src/lib/zine-auto';
+import { scheduleWeeklyDigestNotification } from '../../src/lib/native';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   UploadCloud,
@@ -259,6 +260,7 @@ export default function SubmitPage() {
       if (postError) throw postError;
 
       setUploadProgress(100);
+      await scheduleWeeklyDigestNotification(title.trim());
 
       setTimeout(() => {
         router.push(`/zine/${targetZine.id}`);

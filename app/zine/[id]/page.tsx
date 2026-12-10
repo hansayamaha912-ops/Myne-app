@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState, useRef } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '../../../src/lib/supabase';
+import { triggerStarHaptic, triggerPageFlipHaptic } from '../../../src/lib/native';
 import { motion, AnimatePresence, type Variants, type PanInfo } from 'framer-motion';
 import {
   ChevronLeft,
@@ -527,6 +528,8 @@ function ZineViewerContent() {
 
   const toggleLike = async () => {
     if (!currentPost || !clientId) return;
+    triggerStarHaptic();
+
     const postId = currentPost.id;
     const nextState = !likedPosts[postId];
 
@@ -608,6 +611,7 @@ function ZineViewerContent() {
 
   const nextSlide = () => {
     if (currentIndex < posts.length - 1) {
+      triggerPageFlipHaptic();
       setDirection(1);
       setCurrentIndex((prev) => prev + 1);
     }
@@ -615,6 +619,7 @@ function ZineViewerContent() {
 
   const prevSlide = () => {
     if (currentIndex > 0) {
+      triggerPageFlipHaptic();
       setDirection(-1);
       setCurrentIndex((prev) => prev - 1);
     }
@@ -939,7 +944,7 @@ function ZineViewerContent() {
                   disabled={generatingCard}
                   className="w-full py-3 px-4 rounded-xl bg-zinc-100 text-zinc-950 font-semibold hover:bg-white transition flex items-center justify-center gap-2 cursor-pointer"
                 >
-                 <Share2 size={15} />
+                  <Share2 size={15} />
                   <span>STORY / SNAPCHAT にシェア</span>
                 </button>
 
