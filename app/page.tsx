@@ -193,19 +193,19 @@ export default function BookshelfPage() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.25 }}
-            className="fixed inset-0 z-40 bg-[#050507]/95 backdrop-blur-md flex flex-col items-center justify-center [perspective:2600px] p-6 cursor-default"
+            className="fixed inset-0 z-40 bg-[#050507]/95 backdrop-blur-md flex flex-col items-center justify-center [perspective:2600px] px-6 pt-[calc(4.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] cursor-default"
           >
             <button
               type="button"
               onClick={handleCloseModal}
-              className="absolute top-6 left-6 text-xs font-mono tracking-widest text-zinc-400 hover:text-white transition py-2 px-3 rounded-lg bg-zinc-900/90 border border-zinc-800 hover:bg-zinc-800 z-[100] flex items-center gap-2 cursor-pointer shadow-lg"
+              className="fixed top-[calc(1rem+env(safe-area-inset-top))] left-5 text-xs font-mono tracking-widest text-zinc-400 hover:text-white transition py-2.5 px-3.5 rounded-lg bg-zinc-900/90 border border-zinc-800 hover:bg-zinc-800 active:scale-95 z-[100] flex items-center gap-2 cursor-pointer shadow-lg"
             >
               <ArrowLeft size={14} /> SHELF
             </button>
 
             <div
               onClick={handleStartOpening}
-              className="relative w-full max-w-xl aspect-[3/4] max-h-[70vh] flex items-center justify-center cursor-pointer select-none group"
+              className="relative w-full max-w-xl aspect-[3/4] max-h-[66vh] flex items-center justify-center cursor-pointer select-none group"
             >
               <div className="absolute inset-x-4 -bottom-6 h-14 bg-black/95 blur-2xl rounded-[100%] pointer-events-none" />
 
@@ -278,7 +278,7 @@ export default function BookshelfPage() {
         )}
       </AnimatePresence>
 
-      <div className="max-w-6xl w-full mx-auto px-6 py-8 md:py-12 flex flex-col min-h-screen justify-between">
+      <div className="max-w-6xl w-full mx-auto px-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(2rem+env(safe-area-inset-bottom))] md:py-12 flex flex-col min-h-screen justify-between">
         <header className="flex justify-between items-center pb-8 border-b border-zinc-900/80">
           <div className="space-y-1">
             <Link href="/" className="text-xl font-light tracking-[0.25em] text-zinc-100 hover:text-white transition">
@@ -289,10 +289,10 @@ export default function BookshelfPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             <Link
               href="/archive"
-              className="relative text-xs font-mono tracking-widest text-zinc-400 hover:text-zinc-100 px-3 py-1.5 rounded-md border border-zinc-800/80 hover:border-zinc-700 transition"
+              className="relative text-xs font-mono tracking-widest text-zinc-400 hover:text-zinc-100 px-3 py-1.5 rounded-lg border border-zinc-800/80 hover:border-zinc-700 transition"
             >
               ARCHIVE
               {hasUnreadDigest && (
@@ -301,10 +301,10 @@ export default function BookshelfPage() {
             </Link>
             <Link
               href="/submit"
-              className="inline-flex items-center gap-1.5 text-xs px-3.5 py-1.5 bg-zinc-100 text-zinc-950 font-medium rounded-md hover:bg-white transition shadow-sm"
+              aria-label="寄稿する"
+              className="w-8 h-8 rounded-lg bg-zinc-100 text-zinc-950 flex items-center justify-center hover:bg-white active:scale-95 transition shadow-sm"
             >
-              <Plus size={13} />
-              <span>寄稿する</span>
+              <Plus size={16} strokeWidth={2.2} />
             </Link>
           </div>
         </header>

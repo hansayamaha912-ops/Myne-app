@@ -684,29 +684,36 @@ function ZineViewerContent() {
 
   return (
     <main className="h-screen w-screen bg-[#050507] text-zinc-100 flex flex-col justify-center items-center select-none overflow-hidden relative pt-[calc(4rem+env(safe-area-inset-top))] pb-[calc(4rem+env(safe-area-inset-bottom))]">
-      <header className="fixed top-0 inset-x-0 pt-[env(safe-area-inset-top)] h-[calc(4rem+env(safe-area-inset-top))] z-[999] bg-[#050507]/95 backdrop-blur-md border-b border-zinc-900/90 px-5 flex items-center justify-between pointer-events-auto">
-        <button
-          type="button"
-          onClick={() => router.push('/')}
-          className="text-xs font-mono tracking-widest text-zinc-400 hover:text-white transition flex items-center gap-1.5 py-2 px-3 rounded hover:bg-zinc-900 cursor-pointer"
-        >
-          <ArrowLeft size={14} /> SHELF
-        </button>
+      <header className="fixed top-0 inset-x-0 pt-[env(safe-area-inset-top)] h-[calc(4rem+env(safe-area-inset-top))] z-[999] bg-[#050507]/95 backdrop-blur-md border-b border-zinc-900/90 px-4 grid grid-cols-[80px_1fr_80px] items-center pointer-events-auto">
+        <div className="flex justify-start">
+          <button
+            type="button"
+            onClick={() => router.push('/')}
+            className="text-xs font-mono tracking-widest text-zinc-400 hover:text-white transition flex items-center gap-1 py-2 px-2 rounded hover:bg-zinc-900 cursor-pointer"
+          >
+            <ArrowLeft size={14} /> SHELF
+          </button>
+        </div>
 
-        <div className="text-center font-mono pointer-events-none">
-          <div className="text-xs uppercase tracking-widest text-zinc-200 font-semibold">{zine?.title}</div>
-          <div className="text-[10px] text-zinc-500 tracking-wider">
+        <div className="text-center font-mono pointer-events-none px-1 min-w-0">
+          <div className="text-xs uppercase tracking-widest text-zinc-200 font-semibold truncate">
+            {zine?.title}
+          </div>
+          <div className="text-[10px] text-zinc-500 tracking-wider mt-0.5">
             PAGE {posts.length > 0 ? currentIndex + 1 : 0} / {posts.length}
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => router.push('/submit')}
-          className="inline-flex items-center gap-1 text-xs px-3.5 py-1.5 bg-zinc-100 text-zinc-900 rounded font-medium hover:bg-white transition cursor-pointer"
-        >
-          <Plus size={13} /> 寄稿する
-        </button>
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => router.push('/submit')}
+            aria-label="寄稿する"
+            className="w-8 h-8 rounded-lg bg-zinc-100 text-zinc-900 flex items-center justify-center hover:bg-white active:scale-95 transition cursor-pointer"
+          >
+            <Plus size={16} strokeWidth={2.2} />
+          </button>
+        </div>
       </header>
 
       <div className="relative w-full max-w-xl aspect-[3/4] max-h-[64vh] flex items-center justify-center [perspective:2200px] z-10 my-auto px-4">
