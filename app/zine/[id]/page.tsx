@@ -16,6 +16,7 @@ import {
   Play,
   Pause,
   Flag,
+  EyeOff,
   Share2,
   Link2,
   Check,
@@ -186,7 +187,7 @@ function AudioPlayerComponent({ src, coverUrl }: { src: string; coverUrl?: strin
   );
 }
 
-// 9:16 ストーリーズ用シェアカード画像を生成するヘルパー（Instagram / Snapchat用）
+// 9:16 ストーリーズ用シェアカード画像を生成するヘルパー
 async function generateStoryCardBlob(post: any, zineTitle: string, pageNum: number): Promise<Blob | null> {
   const width = 1080;
   const height = 1920;
@@ -196,11 +197,9 @@ async function generateStoryCardBlob(post: any, zineTitle: string, pageNum: numb
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
 
-  // 1. 漆黒背景
   ctx.fillStyle = '#050507';
   ctx.fillRect(0, 0, width, height);
 
-  // 2. 上部 MYNE ヘッダー
   ctx.fillStyle = '#f4f4f5';
   ctx.font = '300 42px sans-serif';
   ctx.textAlign = 'center';
@@ -210,7 +209,6 @@ async function generateStoryCardBlob(post: any, zineTitle: string, pageNum: numb
   ctx.font = '24px monospace';
   ctx.fillText(zineTitle || 'WEEKLY DIGITAL ZINE', width / 2, 265);
 
-  // 3. 本のカード枠（ダークグレー）
   const cardX = 110;
   const cardY = 340;
   const cardW = 860;
@@ -223,7 +221,6 @@ async function generateStoryCardBlob(post: any, zineTitle: string, pageNum: numb
   ctx.fill();
   ctx.stroke();
 
-  // 4. 白マット台紙
   const matX = cardX + 44;
   const matY = cardY + 44;
   const matW = cardW - 88;
@@ -233,7 +230,6 @@ async function generateStoryCardBlob(post: any, zineTitle: string, pageNum: numb
   ctx.roundRect(matX, matY, matW, matH, 14);
   ctx.fill();
 
-  // 5. メディアプレビュー描画（画像・ジャケ写、またはフォーマットアート）
   const previewSrc =
     post.media_type === 'image'
       ? post.media_url
@@ -268,7 +264,6 @@ async function generateStoryCardBlob(post: any, zineTitle: string, pageNum: numb
     }
   }
 
-  // 画像がない場合（3D・動画・ジャケなし音源）は白台紙にレコード/フォーマットシンボルを描画
   if (!drewImage) {
     const cx = matX + matW / 2;
     const cy = matY + matH / 2;
@@ -302,7 +297,6 @@ async function generateStoryCardBlob(post: any, zineTitle: string, pageNum: numb
     }
   }
 
-  // 6. 奥付メタデータ
   const metaY = matY + matH + 68;
   ctx.textAlign = 'left';
   ctx.fillStyle = '#71717a';
@@ -320,7 +314,6 @@ async function generateStoryCardBlob(post: any, zineTitle: string, pageNum: numb
     ctx.fillText(post.caption.slice(0, 32), matX, metaY + 98);
   }
 
-  // 右下：拠点 ＆ 作者名
   ctx.textAlign = 'right';
   ctx.fillStyle = '#71717a';
   ctx.font = '20px monospace';
@@ -330,7 +323,6 @@ async function generateStoryCardBlob(post: any, zineTitle: string, pageNum: numb
   ctx.font = 'bold 28px monospace';
   ctx.fillText((post.author_name || 'ANONYMOUS').slice(0, 18), matX + matW, metaY + 54);
 
-  // 7. フッターコピー
   ctx.textAlign = 'center';
   ctx.fillStyle = '#52525b';
   ctx.font = '22px monospace';
@@ -392,11 +384,19 @@ function ZineViewerContent() {
           .eq('is_hidden', false)
           .order('created_at', { ascending: true });
 
-        const list = postsData || [];
+        // この端末で非表示（ブロック）にした作品・作者を除外
+        const hiddenPostIds: string[] = JSON.parse(localStorage.getItem('myne_hidden_posts') || '[]');
+        const blockedAuthors: string[] = JSON.parse(localStorage.getItem('myne_blocked_authors') || '[]');
+
+        const list = (postsData || []).filter(
+          (p) =>
+            !hiddenPostIds.includes(p.id) &&
+            !(p.author_name && p.author_name !== 'ANONYMOUS' && blockedAuthors.includes(p.author_name))
+        );
+
         setZine(zineData);
         setPosts(list);
 
-        // シェアURLの ?p=2 等から指定ページに直接ジャンプ
         const pageParam = searchParams.get('p');
         if (pageParam && list.length > 0) {
           const parsedIndex = Math.max(0, Math.min(list.length - 1, parseInt(pageParam, 10) - 1));
@@ -439,7 +439,6 @@ function ZineViewerContent() {
     return `${base}?p=${currentIndex + 1}`;
   };
 
-  // シェアシートを開く（9:16ストーリーズ画像を自動生成）
   const handleOpenShare = async () => {
     if (!currentPost) return;
     setShowShareModal(true);
@@ -463,7 +462,6 @@ function ZineViewerContent() {
     setGeneratingCard(false);
   };
 
-  // OSネイティブ共有（Instagram Stories / Snapchat / 各種SNSへ画像を渡す）
   const handleNativeStoryShare = async () => {
     const shareUrl = getShareUrl();
     const shareTitle = `${currentPost?.title} — MYNE`;
@@ -485,7 +483,6 @@ function ZineViewerContent() {
         }
       }
 
-      // ファイル共有非対応ブラウザの場合はURL＋テキスト共有にフォールバック
       if (typeof navigator !== 'undefined' && navigator.share) {
         await navigator.share({
           title: shareTitle,
@@ -495,7 +492,6 @@ function ZineViewerContent() {
         return;
       }
 
-      // PCブラウザ等の場合は画像を自動ダウンロード＆リンクコピー
       handleDownloadStoryCard();
       handleCopyLink();
     } catch (err: any) {
@@ -505,7 +501,6 @@ function ZineViewerContent() {
     }
   };
 
-  // ストーリーズ用PNG画像を保存
   const handleDownloadStoryCard = () => {
     if (!storyPreviewUrl) return;
     const a = document.createElement('a');
@@ -514,7 +509,6 @@ function ZineViewerContent() {
     a.click();
   };
 
-  // ページ直リンクをコピー
   const handleCopyLink = async () => {
     const url = getShareUrl();
     try {
@@ -553,6 +547,41 @@ function ZineViewerContent() {
     }
   };
 
+  // この端末から即座に作品を非表示（ブロック）にする
+  const handleHidePostLocally = () => {
+    if (!currentPost) return;
+    const targetAuthor = currentPost.author_name;
+    const isNamedAuthor = targetAuthor && targetAuthor !== 'ANONYMOUS';
+
+    const confirmMessage = isNamedAuthor
+      ? `この作品と「${targetAuthor}」の投稿を自分の画面から即座に非表示にしますか？`
+      : 'この作品を自分の画面から即座に非表示にしますか？';
+
+    if (!confirm(confirmMessage)) return;
+
+    const hiddenPostIds: string[] = JSON.parse(localStorage.getItem('myne_hidden_posts') || '[]');
+    if (!hiddenPostIds.includes(currentPost.id)) {
+      hiddenPostIds.push(currentPost.id);
+      localStorage.setItem('myne_hidden_posts', JSON.stringify(hiddenPostIds));
+    }
+
+    if (isNamedAuthor) {
+      const blockedAuthors: string[] = JSON.parse(localStorage.getItem('myne_blocked_authors') || '[]');
+      if (!blockedAuthors.includes(targetAuthor)) {
+        blockedAuthors.push(targetAuthor);
+        localStorage.setItem('myne_blocked_authors', JSON.stringify(blockedAuthors));
+      }
+    }
+
+    const updated = posts.filter(
+      (p) =>
+        p.id !== currentPost.id &&
+        !(isNamedAuthor && p.author_name === targetAuthor)
+    );
+    setPosts(updated);
+    setCurrentIndex((prev) => Math.max(0, Math.min(prev, updated.length - 1)));
+  };
+
   const handleReportPost = async () => {
     if (!currentPost || !clientId) return;
     const postId = currentPost.id;
@@ -562,10 +591,17 @@ function ZineViewerContent() {
       return;
     }
 
-    if (!confirm('不適切なコンテンツとして運営に通報しますか？')) return;
+    if (!confirm('不適切なコンテンツとして運営に通報し、自分の画面から非表示にしますか？')) return;
 
     try {
       setReportedPosts((prev) => ({ ...prev, [postId]: true }));
+
+      // 通報したユーザーの端末からも即座に非表示にする
+      const hiddenPostIds: string[] = JSON.parse(localStorage.getItem('myne_hidden_posts') || '[]');
+      if (!hiddenPostIds.includes(postId)) {
+        hiddenPostIds.push(postId);
+        localStorage.setItem('myne_hidden_posts', JSON.stringify(hiddenPostIds));
+      }
 
       await supabase.from('post_reports').insert([
         {
@@ -586,13 +622,12 @@ function ZineViewerContent() {
           .from('posts')
           .update({ is_hidden: true })
           .eq('id', postId);
-
-        const updated = posts.filter((p) => p.id !== postId);
-        setPosts(updated);
-        setCurrentIndex((prev) => Math.max(0, Math.min(prev, updated.length - 1)));
-      } else {
-        alert('通報を受け付けました。一定数に達すると自動的に非表示となります。');
       }
+
+      const updated = posts.filter((p) => p.id !== postId);
+      setPosts(updated);
+      setCurrentIndex((prev) => Math.max(0, Math.min(prev, updated.length - 1)));
+      alert('通報を受け付け、この作品を非表示にしました。');
     } catch (err) {
       console.error('Report error:', err);
     }
@@ -833,9 +868,9 @@ function ZineViewerContent() {
                   </a>
                 </motion.div>
 
-                {/* 奥付・タイポグラフィ（シェアボタン ＆ 通報フラグ） */}
-                <div className="mt-4 pt-3 border-t border-zinc-800/80 flex justify-between items-end gap-3 z-10">
-                  <div className="space-y-0.5 max-w-[58%]">
+                {/* 奥付・タイポグラフィ（シェア・非表示・通報） */}
+                <div className="mt-4 pt-3 border-t border-zinc-800/80 flex justify-between items-end gap-2 z-10">
+                  <div className="space-y-0.5 max-w-[52%]">
                     <div className="flex items-center gap-2">
                       <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest block">
                         NO. {(currentIndex + 1).toString().padStart(2, '0')}
@@ -856,7 +891,7 @@ function ZineViewerContent() {
                     )}
                   </div>
 
-                  <div className="flex items-end gap-2 flex-shrink-0 font-mono">
+                  <div className="flex items-end gap-1.5 flex-shrink-0 font-mono">
                     <div className="text-right mr-1">
                       <span className="text-[9px] text-zinc-500 uppercase tracking-wider block">
                         {currentPost.location ? `${currentPost.location}` : 'CONTRIBUTOR'}
@@ -873,6 +908,15 @@ function ZineViewerContent() {
                       className="p-1.5 rounded bg-zinc-900/90 border border-zinc-800 text-zinc-300 hover:text-white hover:border-zinc-600 transition cursor-pointer"
                     >
                       <Share2 size={13} />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleHidePostLocally}
+                      title="この作品を非表示（ブロック）"
+                      className="p-1.5 rounded text-zinc-600 hover:text-zinc-300 transition cursor-pointer"
+                    >
+                      <EyeOff size={12} />
                     </button>
 
                     <button
@@ -925,7 +969,6 @@ function ZineViewerContent() {
                 </button>
               </div>
 
-              {/* 9:16 ストーリーズプレビュー */}
               <div className="flex flex-col items-center">
                 <div className="relative w-36 aspect-[9/16] rounded-xl overflow-hidden border border-zinc-800 bg-[#050507] shadow-xl flex items-center justify-center">
                   {generatingCard ? (
@@ -943,7 +986,6 @@ function ZineViewerContent() {
                 </p>
               </div>
 
-              {/* シェアアクションボタン群 */}
               <div className="space-y-2.5 font-mono text-xs">
                 <button
                   type="button"

@@ -584,6 +584,14 @@ export default function SubmitPage() {
               <span>今週号に寄稿する</span>
             )}
           </button>
+
+          <p className="text-[10px] text-zinc-500 text-center font-mono leading-relaxed">
+            寄稿により{' '}
+            <Link href="/privacy" className="underline underline-offset-4 hover:text-zinc-300 transition">
+              利用規約（不適切コンテンツの禁止）およびプライバシーポリシー
+            </Link>{' '}
+            に同意したものとみなされます。
+          </p>
         </form>
       </div>
 
