@@ -435,6 +435,12 @@ export default function BookshelfPage() {
           <div className="flex items-center gap-6">
             <span>50 Fragments / Vol</span>
             <span>Weekly Release</span>
+            <Link
+              href="/privacy"
+              className="hover:text-zinc-300 transition underline underline-offset-4"
+            >
+              Privacy
+            </Link>
           </div>
         </footer>
       </div>
