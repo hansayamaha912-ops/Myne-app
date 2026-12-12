@@ -9,13 +9,13 @@ export const viewport: Viewport = {
 };
 
 const montserrat = Montserrat({
-  variable: "--font-heading",
+  variable: "--font-montserrat",
   subsets: ["latin"],
   weight: ["600", "700"],
 });
 
 const openSans = Open_Sans({
-  variable: "--font-body",
+  variable: "--font-opensans",
   subsets: ["latin"],
   weight: ["400", "600"],
 });
