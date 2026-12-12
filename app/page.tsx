@@ -10,7 +10,6 @@ import { Plus, BookOpen, Star, Loader2, ArrowRight, ArrowLeft } from 'lucide-rea
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
-// ボリュームごとに切り替わるカラーテーマ（緑 → 青 → 赤 → 紫 → 橙）
 const VOLUME_THEMES = [
   {
     badge: 'text-emerald-300 bg-emerald-950/85 border-emerald-700/60',
@@ -47,6 +46,47 @@ const VOLUME_THEMES = [
 function getVolumeTheme(volume?: number | null) {
   const index = Math.max(0, (volume || 1) - 1) % VOLUME_THEMES.length;
   return VOLUME_THEMES[index];
+}
+
+// MYNE ブランドマーク（片手でZINEを持つシルエット）
+function MyneMark({ className = 'w-8 h-8' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 100 100"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect width="100" height="100" rx="22" fill="#FACC15" />
+      {/* 左ページ */}
+      <path
+        d="M21 25C31 25 41 28 47.5 33V67C41 62 31 60 21 60V25Z"
+        fill="#0A0A0A"
+      />
+      <path
+        d="M15 29H18.5V62.5C28 62.5 37 64 44.5 68.5L42 71.5C34 67.5 25 66 15 66V29Z"
+        fill="#0A0A0A"
+      />
+      {/* 右ページ */}
+      <path
+        d="M79 25C69 25 59 28 52.5 33V67C59 62 69 60 79 60V25Z"
+        fill="#0A0A0A"
+      />
+      <path
+        d="M85 29H81.5V62.5C72 62.5 63 64 55.5 68.5L58 71.5C66 67.5 75 66 85 66V29Z"
+        fill="#0A0A0A"
+      />
+      {/* 支える手・親指の切り抜き */}
+      <path
+        d="M23 100L31 82C28 76 27 69 29 62L33 49C34.5 44.5 39.5 44 41.5 48C43 51 41.5 56 39.5 61L37.5 66C41.5 68.5 46 71.5 51 71.5C56.5 71.5 61 69.5 65.5 68L57 81C54 85.5 50 88.5 47 93L43 100H23Z"
+        fill="#0A0A0A"
+        stroke="#FACC15"
+        strokeWidth="3.2"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
 }
 
 export default function BookshelfPage() {
@@ -173,17 +213,20 @@ export default function BookshelfPage() {
             <motion.div
               initial={{ opacity: 0, y: 15 }}
               animate={{ opacity: 1, y: 0 }}
-              className="text-center space-y-3"
+              className="flex flex-col items-center text-center space-y-4"
             >
-              <h1
-                style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
-                className="text-3xl md:text-4xl font-bold tracking-[0.28em] text-zinc-100"
-              >
-                MYNE
-              </h1>
-              <p className="text-[11px] font-mono tracking-widest text-zinc-500 uppercase">
-                Where fragments become starred
-              </p>
+              <MyneMark className="w-14 h-14 shadow-[0_12px_32px_rgba(250,204,21,0.18)]" />
+              <div className="space-y-2">
+                <h1
+                  style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
+                  className="text-3xl md:text-4xl font-bold tracking-[0.28em] text-zinc-100 pl-[0.28em]"
+                >
+                  MYNE
+                </h1>
+                <p className="text-[11px] font-mono tracking-widest text-zinc-500 uppercase">
+                  Where fragments become starred
+                </p>
+              </div>
             </motion.div>
           </motion.div>
         )}
@@ -283,18 +326,20 @@ export default function BookshelfPage() {
 
       <div className="max-w-6xl w-full mx-auto px-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(2rem+env(safe-area-inset-bottom))] md:py-12 flex flex-col min-h-screen justify-between">
         <header className="flex justify-between items-center pb-8 border-b border-zinc-900/80">
-          <div className="flex flex-col">
-            <Link
-              href="/"
-              style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
-              className="text-2xl sm:text-3xl font-bold tracking-[0.28em] text-white hover:text-zinc-200 transition leading-none"
-            >
-              MYNE
-            </Link>
-            <p className="mt-2.5 text-[9px] font-mono tracking-[0.2em] text-zinc-500 uppercase">
-              DIGITAL ZINE ARCHIVE
-            </p>
-          </div>
+          <Link href="/" className="group flex items-center gap-3.5">
+            <MyneMark className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 transition-transform duration-300 group-hover:scale-105 shadow-md" />
+            <div className="flex flex-col">
+              <span
+                style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
+                className="text-2xl sm:text-[26px] font-bold tracking-[0.26em] text-white group-hover:text-zinc-200 transition leading-none"
+              >
+                MYNE
+              </span>
+              <p className="mt-1.5 text-[9px] font-mono tracking-[0.2em] text-zinc-500 uppercase">
+                DIGITAL ZINE ARCHIVE
+              </p>
+            </div>
+          </Link>
 
           <div className="flex items-center gap-2.5">
             <Link
@@ -370,7 +415,6 @@ export default function BookshelfPage() {
                       className="group block relative w-full text-left focus:outline-none cursor-pointer"
                     >
                       <div className={`relative aspect-[3/4] w-full rounded-r-xl rounded-l-sm bg-[#121216] border border-zinc-800/80 p-5 flex flex-col justify-between overflow-hidden shadow-[12px_18px_40px_rgba(0,0,0,0.85)] transition-all duration-300 ease-out group-hover:-translate-y-2 group-hover:shadow-[18px_26px_50px_rgba(0,0,0,0.95)] ${theme.hoverBorder}`}>
-                        {/* 背表紙の影とボリューム別のアクセントライン */}
                         <div className="absolute left-0 inset-y-0 w-4 bg-gradient-to-r from-black/85 via-black/35 to-transparent pointer-events-none z-20" />
                         <div className={`absolute -left-1 inset-y-0 w-1.5 border-r pointer-events-none z-10 ${theme.spine}`} />
 
