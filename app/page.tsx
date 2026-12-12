@@ -175,7 +175,7 @@ export default function BookshelfPage() {
               animate={{ opacity: 1, y: 0 }}
               className="text-center space-y-3"
             >
-              <h1 className="text-3xl md:text-4xl font-light tracking-[0.3em] text-zinc-100 font-sans">
+              <h1 className="font-heading text-3xl md:text-4xl font-bold tracking-[0.28em] text-zinc-100">
                 MYNE
               </h1>
               <p className="text-[11px] font-mono tracking-widest text-zinc-500 uppercase">
@@ -283,7 +283,7 @@ export default function BookshelfPage() {
           <div className="flex flex-col">
             <Link
               href="/"
-              className="text-2xl sm:text-3xl font-normal tracking-[0.32em] text-white hover:text-zinc-200 transition leading-none"
+              className="font-heading text-2xl sm:text-3xl font-bold tracking-[0.28em] text-white hover:text-zinc-200 transition leading-none"
             >
               MYNE
             </Link>
