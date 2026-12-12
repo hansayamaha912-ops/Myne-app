@@ -15,31 +15,31 @@ const VOLUME_THEMES = [
     badge: 'text-emerald-300 bg-emerald-950/85 border-emerald-700/60',
     coverTint: 'from-emerald-950/35 via-zinc-900/50 to-black/90',
     spine: 'bg-emerald-950/80 border-emerald-800/50',
-    hoverBorder: 'group-hover:border-emerald-700/70',
+    hoverBorder: 'group-hover:border-emerald-700/70 group-active:border-[#FACC15]',
   },
   {
     badge: 'text-sky-300 bg-sky-950/85 border-sky-700/60',
     coverTint: 'from-sky-950/40 via-zinc-900/50 to-black/90',
     spine: 'bg-sky-950/80 border-sky-800/50',
-    hoverBorder: 'group-hover:border-sky-700/70',
+    hoverBorder: 'group-hover:border-sky-700/70 group-active:border-[#FACC15]',
   },
   {
     badge: 'text-rose-300 bg-rose-950/85 border-rose-700/60',
     coverTint: 'from-rose-950/40 via-zinc-900/50 to-black/90',
     spine: 'bg-rose-950/80 border-rose-800/50',
-    hoverBorder: 'group-hover:border-rose-700/70',
+    hoverBorder: 'group-hover:border-rose-700/70 group-active:border-[#FACC15]',
   },
   {
     badge: 'text-violet-300 bg-violet-950/85 border-violet-700/60',
     coverTint: 'from-violet-950/40 via-zinc-900/50 to-black/90',
     spine: 'bg-violet-950/80 border-violet-800/50',
-    hoverBorder: 'group-hover:border-violet-700/70',
+    hoverBorder: 'group-hover:border-violet-700/70 group-active:border-[#FACC15]',
   },
   {
     badge: 'text-amber-300 bg-amber-950/85 border-amber-700/60',
     coverTint: 'from-amber-950/35 via-zinc-900/50 to-black/90',
     spine: 'bg-amber-950/80 border-amber-800/50',
-    hoverBorder: 'group-hover:border-amber-700/70',
+    hoverBorder: 'group-hover:border-amber-700/70 group-active:border-[#FACC15]',
   },
 ];
 
@@ -48,7 +48,6 @@ function getVolumeTheme(volume?: number | null) {
   return VOLUME_THEMES[index];
 }
 
-// MYNE ブランドマーク（片手でZINEを持つシルエット）
 function MyneMark({ className = 'w-8 h-8' }: { className?: string }) {
   return (
     <svg
@@ -59,7 +58,6 @@ function MyneMark({ className = 'w-8 h-8' }: { className?: string }) {
       aria-hidden="true"
     >
       <rect width="100" height="100" rx="22" fill="#FACC15" />
-      {/* 左ページ */}
       <path
         d="M21 25C31 25 41 28 47.5 33V67C41 62 31 60 21 60V25Z"
         fill="#0A0A0A"
@@ -68,7 +66,6 @@ function MyneMark({ className = 'w-8 h-8' }: { className?: string }) {
         d="M15 29H18.5V62.5C28 62.5 37 64 44.5 68.5L42 71.5C34 67.5 25 66 15 66V29Z"
         fill="#0A0A0A"
       />
-      {/* 右ページ */}
       <path
         d="M79 25C69 25 59 28 52.5 33V67C59 62 69 60 79 60V25Z"
         fill="#0A0A0A"
@@ -77,7 +74,6 @@ function MyneMark({ className = 'w-8 h-8' }: { className?: string }) {
         d="M85 29H81.5V62.5C72 62.5 63 64 55.5 68.5L58 71.5C66 67.5 75 66 85 66V29Z"
         fill="#0A0A0A"
       />
-      {/* 支える手・親指の切り抜き */}
       <path
         d="M23 100L31 82C28 76 27 69 29 62L33 49C34.5 44.5 39.5 44 41.5 48C43 51 41.5 56 39.5 61L37.5 66C41.5 68.5 46 71.5 51 71.5C56.5 71.5 61 69.5 65.5 68L57 81C54 85.5 50 88.5 47 93L43 100H23Z"
         fill="#0A0A0A"
@@ -244,12 +240,13 @@ export default function BookshelfPage() {
             <button
               type="button"
               onClick={handleCloseModal}
-              className="fixed top-[calc(1rem+env(safe-area-inset-top))] left-5 text-xs font-mono tracking-widest text-zinc-400 hover:text-white transition py-2.5 px-3.5 rounded-lg bg-zinc-900/90 border border-zinc-800 hover:bg-zinc-800 active:scale-95 z-[100] flex items-center gap-2 cursor-pointer shadow-lg"
+              className="fixed top-[calc(1rem+env(safe-area-inset-top))] left-5 text-xs font-mono tracking-widest text-zinc-400 hover:text-zinc-950 hover:bg-[#FACC15] hover:border-[#FACC15] active:text-zinc-950 active:bg-[#FACC15] active:border-[#FACC15] active:scale-95 transition-all duration-150 py-2.5 px-3.5 rounded-lg bg-zinc-900/90 border border-zinc-800 z-[100] flex items-center gap-2 cursor-pointer shadow-lg select-none"
             >
               <ArrowLeft size={14} /> SHELF
             </button>
 
-            <div
+            <motion.div
+              whileTap={!isOpening ? { scale: 0.98 } : undefined}
               onClick={handleStartOpening}
               className="relative w-full max-w-xl aspect-[3/4] max-h-[66vh] flex items-center justify-center cursor-pointer select-none group"
             >
@@ -274,8 +271,8 @@ export default function BookshelfPage() {
                   transformOrigin: 'left center',
                   transformStyle: 'preserve-3d',
                 }}
-                className={`absolute inset-0 bg-[#121216] border border-zinc-700/80 rounded-r-xl rounded-l-sm p-6 md:p-8 flex flex-col justify-between shadow-[25px_30px_70px_rgba(0,0,0,0.98)] z-30 overflow-hidden ${
-                  !isOpening ? 'group-hover:border-zinc-500' : ''
+                className={`absolute inset-0 bg-[#121216] border border-zinc-700/80 rounded-r-xl rounded-l-sm p-6 md:p-8 flex flex-col justify-between shadow-[25px_30px_70px_rgba(0,0,0,0.98)] z-30 overflow-hidden transition-colors duration-150 ${
+                  !isOpening ? 'group-hover:border-zinc-500 group-active:border-[#FACC15]' : ''
                 }`}
               >
                 {selectedZine.firstPost?.media_url && selectedZine.firstPost?.media_type === 'image' ? (
@@ -296,7 +293,7 @@ export default function BookshelfPage() {
                     VOL.{(selectedZine.volume || 1).toString().padStart(2, '0')}
                   </span>
                   {!isOpening && (
-                    <span className="text-[10px] font-mono text-zinc-300 animate-pulse bg-zinc-900/90 px-3 py-1 rounded-full border border-zinc-700">
+                    <span className="text-[10px] font-mono text-zinc-300 group-hover:text-zinc-950 group-hover:bg-[#FACC15] group-hover:border-[#FACC15] group-active:text-zinc-950 group-active:bg-[#FACC15] group-active:border-[#FACC15] transition-colors duration-150 animate-pulse bg-zinc-900/90 px-3 py-1 rounded-full border border-zinc-700">
                       TAP TO OPEN →
                     </span>
                   )}
@@ -313,7 +310,7 @@ export default function BookshelfPage() {
                   </p>
                 </div>
               </motion.div>
-            </div>
+            </motion.div>
 
             {!isOpening && (
               <p className="mt-8 text-xs font-mono text-zinc-500 tracking-wider text-center">
@@ -326,12 +323,12 @@ export default function BookshelfPage() {
 
       <div className="max-w-6xl w-full mx-auto px-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(2rem+env(safe-area-inset-bottom))] md:py-12 flex flex-col min-h-screen justify-between">
         <header className="flex justify-between items-center pb-8 border-b border-zinc-900/80">
-          <Link href="/" className="group flex items-center gap-3.5">
-            <MyneMark className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 transition-transform duration-300 group-hover:scale-105 shadow-md" />
+          <Link href="/" className="group flex items-center gap-3.5 active:scale-95 transition-transform duration-150 select-none">
+            <MyneMark className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 transition-transform duration-200 group-hover:scale-105 group-active:scale-95 shadow-md" />
             <div className="flex flex-col">
               <span
                 style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
-                className="text-2xl sm:text-[26px] font-bold tracking-[0.26em] text-white group-hover:text-zinc-200 transition leading-none"
+                className="text-2xl sm:text-[26px] font-bold tracking-[0.26em] text-white group-hover:text-[#FACC15] group-active:text-[#FACC15] transition-colors duration-150 leading-none"
               >
                 MYNE
               </span>
@@ -344,19 +341,19 @@ export default function BookshelfPage() {
           <div className="flex items-center gap-2.5">
             <Link
               href="/archive"
-              className="relative text-xs font-mono tracking-widest text-zinc-400 hover:text-zinc-100 px-3 py-1.5 rounded-lg border border-zinc-800/80 hover:border-zinc-700 transition"
+              className="relative text-xs font-mono tracking-widest text-zinc-400 bg-zinc-950/60 hover:text-zinc-950 hover:bg-[#FACC15] hover:border-[#FACC15] active:text-zinc-950 active:bg-[#FACC15] active:border-[#FACC15] active:scale-95 px-3.5 py-2 rounded-lg border border-zinc-800 transition-all duration-150 select-none"
             >
               ARCHIVE
               {hasUnreadDigest && (
-                <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]" />
+                <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-[#FACC15] shadow-[0_0_8px_rgba(250,204,21,0.9)]" />
               )}
             </Link>
             <Link
               href="/submit"
               aria-label="寄稿する"
-              className="w-8 h-8 rounded-lg bg-zinc-100 text-zinc-950 flex items-center justify-center hover:bg-white active:scale-95 transition shadow-sm"
+              className="w-9 h-9 rounded-lg bg-zinc-100 text-zinc-950 flex items-center justify-center hover:bg-[#FACC15] hover:shadow-[0_0_16px_rgba(250,204,21,0.45)] active:bg-[#FACC15] active:shadow-[0_0_16px_rgba(250,204,21,0.55)] active:scale-90 transition-all duration-150 shadow-sm select-none"
             >
-              <Plus size={16} strokeWidth={2.2} />
+              <Plus size={17} strokeWidth={2.4} />
             </Link>
           </div>
         </header>
@@ -384,7 +381,7 @@ export default function BookshelfPage() {
               <p>現在公開されているZINEはありません</p>
               <Link
                 href="/submit"
-                className="text-zinc-400 underline underline-offset-4 hover:text-zinc-200"
+                className="text-zinc-400 underline underline-offset-4 hover:text-[#FACC15] active:text-[#FACC15] transition-colors"
               >
                 最初の作品を投稿してZINEを創刊する
               </Link>
@@ -408,18 +405,19 @@ export default function BookshelfPage() {
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.5, delay: index * 0.1 }}
+                    whileTap={{ scale: 0.97 }}
                   >
                     <button
                       type="button"
                       onClick={() => handleSelectBook(zine)}
-                      className="group block relative w-full text-left focus:outline-none cursor-pointer"
+                      className="group block relative w-full text-left focus:outline-none cursor-pointer select-none"
                     >
-                      <div className={`relative aspect-[3/4] w-full rounded-r-xl rounded-l-sm bg-[#121216] border border-zinc-800/80 p-5 flex flex-col justify-between overflow-hidden shadow-[12px_18px_40px_rgba(0,0,0,0.85)] transition-all duration-300 ease-out group-hover:-translate-y-2 group-hover:shadow-[18px_26px_50px_rgba(0,0,0,0.95)] ${theme.hoverBorder}`}>
+                      <div className={`relative aspect-[3/4] w-full rounded-r-xl rounded-l-sm bg-[#121216] border border-zinc-800/80 p-5 flex flex-col justify-between overflow-hidden shadow-[12px_18px_40px_rgba(0,0,0,0.85)] transition-all duration-200 ease-out group-hover:-translate-y-2 group-hover:shadow-[18px_26px_50px_rgba(0,0,0,0.95)] group-active:shadow-[0_0_24px_rgba(250,204,21,0.18)] ${theme.hoverBorder}`}>
                         <div className="absolute left-0 inset-y-0 w-4 bg-gradient-to-r from-black/85 via-black/35 to-transparent pointer-events-none z-20" />
                         <div className={`absolute -left-1 inset-y-0 w-1.5 border-r pointer-events-none z-10 ${theme.spine}`} />
 
                         {coverImage ? (
-                          <div className="absolute inset-0 z-0 opacity-35 group-hover:opacity-45 transition-opacity duration-500 overflow-hidden">
+                          <div className="absolute inset-0 z-0 opacity-35 group-hover:opacity-45 group-active:opacity-55 transition-opacity duration-200 overflow-hidden">
                             <img
                               src={coverImage}
                               alt=""
@@ -447,7 +445,7 @@ export default function BookshelfPage() {
                               </span>
                             )}
                           </div>
-                          <span className="text-[10px] font-mono text-zinc-500 group-hover:text-zinc-300 transition flex items-center gap-1">
+                          <span className="text-[10px] font-mono text-zinc-500 px-2 py-0.5 rounded-full border border-transparent group-hover:text-zinc-950 group-hover:bg-[#FACC15] group-active:text-zinc-950 group-active:bg-[#FACC15] transition-all duration-150 flex items-center gap-1">
                             TAKE <ArrowRight size={11} className="group-hover:translate-x-0.5 transition-transform" />
                           </span>
                         </div>
@@ -457,7 +455,7 @@ export default function BookshelfPage() {
                             <Star size={10} className="fill-amber-400" />
                             <span>WEEK {zine.issue_week.toString().padStart(2, '0')} / {zine.issue_year}</span>
                           </div>
-                          <h3 className="text-lg font-medium text-zinc-100 tracking-wide line-clamp-1 group-hover:text-white transition">
+                          <h3 className="text-lg font-medium text-zinc-100 tracking-wide line-clamp-1 group-hover:text-white group-active:text-[#FACC15] transition-colors duration-150">
                             {zine.title}
                           </h3>
                           <div className="flex items-center justify-between pt-3 border-t border-zinc-800/60 text-[10px] font-mono text-zinc-500">
@@ -485,7 +483,7 @@ export default function BookshelfPage() {
             <span>Weekly Release</span>
             <Link
               href="/privacy"
-              className="hover:text-zinc-300 transition underline underline-offset-4"
+              className="hover:text-[#FACC15] active:text-[#FACC15] transition-colors underline underline-offset-4"
             >
               Privacy
             </Link>
