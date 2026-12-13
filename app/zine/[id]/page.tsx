@@ -73,6 +73,7 @@ function AudioPlayerComponent({ src, coverUrl }: { src: string; coverUrl?: strin
 
   const togglePlay = (e: React.MouseEvent) => {
     e.stopPropagation();
+    triggerPageFlipHaptic();
     if (!audioRef.current) return;
     if (isPlaying) {
       audioRef.current.pause();
@@ -115,7 +116,7 @@ function AudioPlayerComponent({ src, coverUrl }: { src: string; coverUrl?: strin
             <button
               type="button"
               onClick={togglePlay}
-              className="absolute bottom-2.5 right-2.5 w-10 h-10 rounded-full bg-zinc-950/90 text-white flex items-center justify-center hover:scale-105 active:scale-95 transition shadow-lg backdrop-blur-sm cursor-pointer z-30"
+              className="absolute bottom-2.5 right-2.5 w-10 h-10 rounded-full bg-zinc-950/90 text-white hover:bg-[#FACC15] hover:text-zinc-950 active:bg-[#FACC15] active:text-zinc-950 hover:scale-105 active:scale-90 transition-all duration-150 flex items-center justify-center shadow-lg backdrop-blur-sm cursor-pointer z-30"
             >
               {isPlaying ? <Pause size={15} /> : <Play size={15} className="translate-x-0.5" />}
             </button>
@@ -165,7 +166,7 @@ function AudioPlayerComponent({ src, coverUrl }: { src: string; coverUrl?: strin
           <button
             type="button"
             onClick={togglePlay}
-            className="absolute z-20 w-12 h-12 rounded-full bg-zinc-950 text-white flex items-center justify-center hover:scale-105 active:scale-95 transition shadow-[0_6px_20px_rgba(0,0,0,0.35)] cursor-pointer"
+            className="absolute z-20 w-12 h-12 rounded-full bg-zinc-950 text-white hover:bg-[#FACC15] hover:text-zinc-950 active:bg-[#FACC15] active:text-zinc-950 hover:scale-105 active:scale-90 transition-all duration-150 flex items-center justify-center shadow-[0_6px_20px_rgba(0,0,0,0.35)] cursor-pointer"
           >
             {isPlaying ? <Pause size={17} /> : <Play size={17} className="translate-x-0.5" />}
           </button>
@@ -441,6 +442,7 @@ function ZineViewerContent() {
 
   const handleOpenShare = async () => {
     if (!currentPost) return;
+    triggerPageFlipHaptic();
     setShowShareModal(true);
     setCopiedLink(false);
     setGeneratingCard(true);
@@ -463,6 +465,7 @@ function ZineViewerContent() {
   };
 
   const handleNativeStoryShare = async () => {
+    triggerPageFlipHaptic();
     const shareUrl = getShareUrl();
     const shareTitle = `${currentPost?.title} — MYNE`;
     const shareText = `${currentPost?.title} (${zine?.title || 'MYNE'})`;
@@ -503,6 +506,7 @@ function ZineViewerContent() {
 
   const handleDownloadStoryCard = () => {
     if (!storyPreviewUrl) return;
+    triggerPageFlipHaptic();
     const a = document.createElement('a');
     a.href = storyPreviewUrl;
     a.download = `MYNE_${zine?.issue_week || 'ZINE'}_NO${currentIndex + 1}.png`;
@@ -510,6 +514,7 @@ function ZineViewerContent() {
   };
 
   const handleCopyLink = async () => {
+    triggerPageFlipHaptic();
     const url = getShareUrl();
     try {
       await navigator.clipboard.writeText(url);
@@ -550,6 +555,7 @@ function ZineViewerContent() {
   // この端末から即座に作品を非表示（ブロック）にする
   const handleHidePostLocally = () => {
     if (!currentPost) return;
+    triggerPageFlipHaptic();
     const targetAuthor = currentPost.author_name;
     const isNamedAuthor = targetAuthor && targetAuthor !== 'ANONYMOUS';
 
@@ -584,6 +590,7 @@ function ZineViewerContent() {
 
   const handleReportPost = async () => {
     if (!currentPost || !clientId) return;
+    triggerPageFlipHaptic();
     const postId = currentPost.id;
 
     if (reportedPosts[postId]) {
@@ -719,12 +726,15 @@ function ZineViewerContent() {
 
   return (
     <main className="h-screen w-screen bg-[#050507] text-zinc-100 flex flex-col justify-center items-center select-none overflow-hidden relative pt-[calc(4rem+env(safe-area-inset-top))] pb-[calc(4rem+env(safe-area-inset-bottom))]">
-      <header className="fixed top-0 inset-x-0 pt-[env(safe-area-inset-top)] h-[calc(4rem+env(safe-area-inset-top))] z-[999] bg-[#050507]/95 backdrop-blur-md border-b border-zinc-900/90 px-4 grid grid-cols-[80px_1fr_80px] items-center pointer-events-auto">
+      <header className="fixed top-0 inset-x-0 pt-[env(safe-area-inset-top)] h-[calc(4rem+env(safe-area-inset-top))] z-[999] bg-[#050507]/95 backdrop-blur-md border-b border-zinc-900/90 px-4 grid grid-cols-[88px_1fr_88px] items-center pointer-events-auto">
         <div className="flex justify-start">
           <button
             type="button"
-            onClick={() => router.push('/')}
-            className="text-xs font-mono tracking-widest text-zinc-400 hover:text-white transition flex items-center gap-1 py-2 px-2 rounded hover:bg-zinc-900 cursor-pointer"
+            onClick={() => {
+              triggerPageFlipHaptic();
+              router.push('/');
+            }}
+            className="text-xs font-mono tracking-widest text-zinc-400 border border-transparent hover:bg-[#FACC15] hover:text-zinc-950 hover:border-[#FACC15] active:bg-[#FACC15] active:text-zinc-950 active:border-[#FACC15] active:scale-95 transition-all duration-150 flex items-center gap-1 py-2 px-2.5 rounded-lg cursor-pointer"
           >
             <ArrowLeft size={14} /> SHELF
           </button>
@@ -742,11 +752,14 @@ function ZineViewerContent() {
         <div className="flex justify-end">
           <button
             type="button"
-            onClick={() => router.push('/submit')}
+            onClick={() => {
+              triggerPageFlipHaptic();
+              router.push('/submit');
+            }}
             aria-label="寄稿する"
-            className="w-8 h-8 rounded-lg bg-zinc-100 text-zinc-900 flex items-center justify-center hover:bg-white active:scale-95 transition cursor-pointer"
+            className="w-8 h-8 rounded-lg bg-zinc-100 text-zinc-950 flex items-center justify-center hover:bg-[#FACC15] hover:shadow-[0_0_16px_rgba(250,204,21,0.45)] active:bg-[#FACC15] active:shadow-[0_0_16px_rgba(250,204,21,0.55)] active:scale-90 transition-all duration-150 cursor-pointer"
           >
-            <Plus size={16} strokeWidth={2.2} />
+            <Plus size={16} strokeWidth={2.4} />
           </button>
         </div>
       </header>
@@ -844,14 +857,20 @@ function ZineViewerContent() {
                     {showStarAnim && (
                       <motion.div
                         initial={{ scale: 0.3, opacity: 0, rotate: -25 }}
-                        animate={{ scale: [0.3, 1.2, 1], opacity: [0, 0.95, 0], rotate: 0 }}
+                        animate={{ scale: [0.3, 1.25, 1], opacity: [0, 1, 0], rotate: 0 }}
                         exit={{ opacity: 0, scale: 1.1 }}
                         transition={{ duration: 0.85, ease: 'easeOut' }}
                         className="absolute inset-0 flex items-center justify-center pointer-events-none z-30"
                       >
                         <div className="relative flex items-center justify-center">
-                          <div className="absolute w-28 h-28 bg-amber-200/30 rounded-full blur-xl" />
-                          <Star className="w-16 h-16 text-amber-300 fill-amber-300 drop-shadow-[0_4px_16px_rgba(251,191,36,0.6)]" />
+                          <motion.div
+                            initial={{ scale: 0.5, opacity: 0.9 }}
+                            animate={{ scale: 2.2, opacity: 0 }}
+                            transition={{ duration: 0.75, ease: 'easeOut' }}
+                            className="absolute w-24 h-24 rounded-full border-2 border-[#FACC15]"
+                          />
+                          <div className="absolute w-28 h-28 bg-[#FACC15]/35 rounded-full blur-xl" />
+                          <Star className="w-16 h-16 text-[#FACC15] fill-[#FACC15] drop-shadow-[0_4px_20px_rgba(250,204,21,0.75)]" />
                         </div>
                       </motion.div>
                     )}
@@ -861,8 +880,11 @@ function ZineViewerContent() {
                     href={currentPost.media_url}
                     target="_blank"
                     rel="noreferrer"
-                    onClick={(e) => e.stopPropagation()}
-                    className="absolute top-3 right-3 p-1.5 rounded-lg bg-black/60 hover:bg-black text-white shadow backdrop-blur opacity-0 group-hover:opacity-100 transition z-20"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      triggerPageFlipHaptic();
+                    }}
+                    className="absolute top-3 right-3 p-1.5 rounded-lg bg-black/60 hover:bg-[#FACC15] hover:text-zinc-950 active:bg-[#FACC15] active:text-zinc-950 active:scale-90 text-white shadow backdrop-blur opacity-0 group-hover:opacity-100 transition-all duration-150 z-20"
                   >
                     <Maximize2 size={13} />
                   </a>
@@ -876,8 +898,8 @@ function ZineViewerContent() {
                         NO. {(currentIndex + 1).toString().padStart(2, '0')}
                       </span>
                       {isLiked && (
-                        <span className="text-[10px] font-mono text-amber-400/90 tracking-widest uppercase">
-                          STARRED
+                        <span className="text-[10px] font-mono font-bold text-[#FACC15] tracking-widest uppercase">
+                          ★ STARRED
                         </span>
                       )}
                     </div>
@@ -905,7 +927,7 @@ function ZineViewerContent() {
                       type="button"
                       onClick={handleOpenShare}
                       title="ストーリーズやリンクでシェア"
-                      className="p-1.5 rounded bg-zinc-900/90 border border-zinc-800 text-zinc-300 hover:text-white hover:border-zinc-600 transition cursor-pointer"
+                      className="p-1.5 rounded bg-zinc-900/90 border border-zinc-800 text-zinc-300 hover:bg-[#FACC15] hover:text-zinc-950 hover:border-[#FACC15] active:bg-[#FACC15] active:text-zinc-950 active:border-[#FACC15] active:scale-90 transition-all duration-150 cursor-pointer"
                     >
                       <Share2 size={13} />
                     </button>
@@ -914,7 +936,7 @@ function ZineViewerContent() {
                       type="button"
                       onClick={handleHidePostLocally}
                       title="この作品を非表示（ブロック）"
-                      className="p-1.5 rounded text-zinc-600 hover:text-zinc-300 transition cursor-pointer"
+                      className="p-1.5 rounded text-zinc-600 hover:text-[#FACC15] active:text-[#FACC15] active:scale-90 transition-all duration-150 cursor-pointer"
                     >
                       <EyeOff size={12} />
                     </button>
@@ -923,10 +945,10 @@ function ZineViewerContent() {
                       type="button"
                       onClick={handleReportPost}
                       title="不適切な作品を報告"
-                      className={`p-1.5 rounded transition cursor-pointer ${
+                      className={`p-1.5 rounded active:scale-90 transition-all duration-150 cursor-pointer ${
                         reportedPosts[currentPost.id]
                           ? 'text-red-400'
-                          : 'text-zinc-600 hover:text-zinc-400'
+                          : 'text-zinc-600 hover:text-[#FACC15] active:text-[#FACC15]'
                       }`}
                     >
                       <Flag size={12} />
@@ -962,8 +984,11 @@ function ZineViewerContent() {
                 </span>
                 <button
                   type="button"
-                  onClick={() => setShowShareModal(false)}
-                  className="text-zinc-500 hover:text-white cursor-pointer"
+                  onClick={() => {
+                    triggerPageFlipHaptic();
+                    setShowShareModal(false);
+                  }}
+                  className="p-1 rounded-lg text-zinc-500 hover:text-zinc-950 hover:bg-[#FACC15] active:bg-[#FACC15] active:text-zinc-950 active:scale-90 transition-all duration-150 cursor-pointer"
                 >
                   <X size={16} />
                 </button>
@@ -991,7 +1016,7 @@ function ZineViewerContent() {
                   type="button"
                   onClick={handleNativeStoryShare}
                   disabled={generatingCard}
-                  className="w-full py-3 px-4 rounded-xl bg-zinc-100 text-zinc-950 font-semibold hover:bg-white transition flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-3 px-4 rounded-xl bg-zinc-100 text-zinc-950 font-semibold hover:bg-[#FACC15] hover:shadow-[0_0_20px_rgba(250,204,21,0.45)] active:bg-[#FACC15] active:scale-95 transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Share2 size={15} />
                   <span>STORY / SNAPCHAT にシェア</span>
@@ -1001,12 +1026,12 @@ function ZineViewerContent() {
                   <button
                     type="button"
                     onClick={handleCopyLink}
-                    className="py-2.5 px-3 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-200 hover:border-zinc-600 transition flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="py-2.5 px-3 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-200 hover:border-[#FACC15] hover:text-[#FACC15] active:bg-[#FACC15] active:text-zinc-950 active:border-[#FACC15] active:scale-95 transition-all duration-150 flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     {copiedLink ? (
                       <>
-                        <Check size={13} className="text-emerald-400" />
-                        <span className="text-emerald-400">COPIED</span>
+                        <Check size={13} className="text-[#FACC15]" />
+                        <span className="text-[#FACC15]">COPIED</span>
                       </>
                     ) : (
                       <>
@@ -1020,7 +1045,7 @@ function ZineViewerContent() {
                     type="button"
                     onClick={handleDownloadStoryCard}
                     disabled={!storyPreviewUrl}
-                    className="py-2.5 px-3 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-200 hover:border-zinc-600 transition flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="py-2.5 px-3 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-200 hover:border-[#FACC15] hover:text-[#FACC15] active:bg-[#FACC15] active:text-zinc-950 active:border-[#FACC15] active:scale-95 transition-all duration-150 flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Download size={13} />
                     <span>SAVE CARD</span>
@@ -1032,28 +1057,66 @@ function ZineViewerContent() {
         )}
       </AnimatePresence>
 
-      <footer className="fixed bottom-0 inset-x-0 pb-[env(safe-area-inset-bottom)] h-[calc(4rem+env(safe-area-inset-bottom))] z-[999] bg-[#050507]/95 backdrop-blur-md border-t border-zinc-900/90 px-5 flex items-center justify-between font-mono text-xs max-w-xl mx-auto pointer-events-auto">
-        <button
+      {/* フッター：PREV / ワンタップ STARRED 弾けボタン / NEXT */}
+      <footer className="fixed bottom-0 inset-x-0 pb-[env(safe-area-inset-bottom)] h-[calc(4rem+env(safe-area-inset-bottom))] z-[999] bg-[#050507]/95 backdrop-blur-md border-t border-zinc-900/90 px-4 flex items-center justify-between gap-2 font-mono text-xs max-w-xl mx-auto pointer-events-auto">
+        <motion.button
           type="button"
+          whileTap={currentIndex > 0 ? { scale: 0.9 } : undefined}
           onClick={prevSlide}
           disabled={currentIndex === 0}
-          className="px-4 py-2 rounded-lg bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 hover:border-zinc-700 disabled:opacity-20 transition flex items-center gap-1.5 text-zinc-300 cursor-pointer"
+          className="px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 hover:border-[#FACC15] hover:text-[#FACC15] active:bg-[#FACC15] active:text-zinc-950 active:border-[#FACC15] disabled:opacity-20 disabled:pointer-events-none transition-all duration-150 flex items-center gap-1 cursor-pointer select-none"
         >
           <ChevronLeft size={15} /> PREV
-        </button>
+        </motion.button>
 
-        <span className="text-zinc-500 text-[11px] tracking-widest">
-          {currentIndex + 1} / {posts.length || 1}
-        </span>
+        {currentPost ? (
+          <div className="relative flex items-center justify-center">
+            <AnimatePresence>
+              {showStarAnim && (
+                <motion.span
+                  initial={{ scale: 0.85, opacity: 0.95 }}
+                  animate={{ scale: 1.5, opacity: 0 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.55, ease: 'easeOut' }}
+                  className="absolute inset-0 rounded-xl border-2 border-[#FACC15] pointer-events-none"
+                />
+              )}
+            </AnimatePresence>
 
-        <button
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.88 }}
+              animate={isLiked ? { scale: [1, 1.12, 1] } : { scale: 1 }}
+              transition={{ duration: 0.25 }}
+              onClick={toggleLike}
+              className={`px-4 py-2.5 rounded-xl border font-bold tracking-[0.16em] uppercase flex items-center gap-2 transition-all duration-150 cursor-pointer select-none ${
+                isLiked
+                  ? 'bg-[#FACC15] text-zinc-950 border-[#FACC15] shadow-[0_0_22px_rgba(250,204,21,0.5)]'
+                  : 'bg-zinc-900 border-zinc-700 text-zinc-200 hover:border-[#FACC15] hover:text-[#FACC15] active:bg-[#FACC15] active:text-zinc-950 active:border-[#FACC15]'
+              }`}
+            >
+              <Star
+                size={14}
+                className={isLiked ? 'fill-zinc-950 text-zinc-950' : 'text-current'}
+              />
+              <span>{isLiked ? 'STARRED' : 'STAR'}</span>
+            </motion.button>
+          </div>
+        ) : (
+          <span className="text-zinc-500 text-[11px] tracking-widest">
+            {currentIndex + 1} / {posts.length || 1}
+          </span>
+        )}
+
+        <motion.button
           type="button"
+          whileTap={currentIndex < posts.length - 1 ? { scale: 0.9 } : undefined}
           onClick={nextSlide}
           disabled={currentIndex >= posts.length - 1}
-          className="px-4 py-2 rounded-lg bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 hover:border-zinc-700 disabled:opacity-20 transition flex items-center gap-1.5 text-zinc-300 cursor-pointer"
+          className="px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 hover:border-[#FACC15] hover:text-[#FACC15] active:bg-[#FACC15] active:text-zinc-950 active:border-[#FACC15] disabled:opacity-20 disabled:pointer-events-none transition-all duration-150 flex items-center gap-1 cursor-pointer select-none"
         >
           NEXT <ChevronRight size={15} />
-        </button>
+        </motion.button>
       </footer>
     </main>
   );

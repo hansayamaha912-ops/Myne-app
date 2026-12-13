@@ -4,7 +4,11 @@ import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '../../src/lib/supabase';
 import { ensureCurrentWeeklyZine, MAX_POSTS_PER_ZINE } from '../../src/lib/zine-auto';
-import { scheduleWeeklyDigestNotification } from '../../src/lib/native';
+import {
+  scheduleWeeklyDigestNotification,
+  triggerPageFlipHaptic,
+  triggerStarHaptic,
+} from '../../src/lib/native';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   UploadCloud,
@@ -102,6 +106,7 @@ export default function SubmitPage() {
   };
 
   const handleFileProcess = async (selectedFile: File) => {
+    triggerPageFlipHaptic();
     const type = await detectMediaType(selectedFile);
     setMediaType(type);
     setFile(selectedFile);
@@ -127,6 +132,7 @@ export default function SubmitPage() {
       alert('ジャケ写には画像ファイル（PNG, JPG, WebPなど）を選択してください');
       return;
     }
+    triggerPageFlipHaptic();
     setCoverFile(selectedCover);
     setCoverPreviewUrl(URL.createObjectURL(selectedCover));
   };
@@ -170,6 +176,7 @@ export default function SubmitPage() {
   };
 
   const clearFile = () => {
+    triggerPageFlipHaptic();
     setFile(null);
     setPreviewUrl(null);
     setCoverFile(null);
@@ -179,6 +186,7 @@ export default function SubmitPage() {
   };
 
   const clearCover = () => {
+    triggerPageFlipHaptic();
     setCoverFile(null);
     setCoverPreviewUrl(null);
     if (coverInputRef.current) coverInputRef.current.value = '';
@@ -188,6 +196,7 @@ export default function SubmitPage() {
     e.preventDefault();
     if (!file || !title.trim()) return;
 
+    triggerStarHaptic();
     setUploading(true);
     setUploadProgress(10);
 
@@ -260,6 +269,7 @@ export default function SubmitPage() {
       if (postError) throw postError;
 
       setUploadProgress(100);
+      triggerStarHaptic();
       await scheduleWeeklyDigestNotification(title.trim());
 
       setTimeout(() => {
@@ -277,7 +287,8 @@ export default function SubmitPage() {
       <header className="max-w-2xl w-full mx-auto flex items-center justify-between pb-6 border-b border-zinc-900/90">
         <Link
           href="/"
-          className="text-xs font-mono tracking-widest text-zinc-400 hover:text-white transition flex items-center gap-1.5 py-2 px-3 rounded hover:bg-zinc-900"
+          onClick={() => triggerPageFlipHaptic()}
+          className="text-xs font-mono tracking-widest text-zinc-400 border border-transparent hover:bg-[#FACC15] hover:text-zinc-950 hover:border-[#FACC15] active:bg-[#FACC15] active:text-zinc-950 active:border-[#FACC15] active:scale-95 transition-all duration-150 flex items-center gap-1.5 py-2 px-3 rounded-lg select-none"
         >
           <ArrowLeft size={14} /> SHELF
         </Link>
@@ -335,13 +346,18 @@ export default function SubmitPage() {
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
-              onClick={() => !file && fileInputRef.current?.click()}
-              className={`relative border-2 border-dashed rounded-xl p-6 transition-all duration-200 text-center flex flex-col items-center justify-center min-h-[200px] ${
+              onClick={() => {
+                if (!file) {
+                  triggerPageFlipHaptic();
+                  fileInputRef.current?.click();
+                }
+              }}
+              className={`group relative border-2 border-dashed rounded-xl p-6 transition-all duration-150 text-center flex flex-col items-center justify-center min-h-[200px] select-none ${
                 isDragging
-                  ? 'border-amber-400/80 bg-amber-950/10'
+                  ? 'border-[#FACC15] bg-[#FACC15]/10'
                   : file
                   ? 'border-zinc-700 bg-[#0d0d10]'
-                  : 'border-zinc-800 bg-[#0c0c0f] hover:border-zinc-600 cursor-pointer'
+                  : 'border-zinc-800 bg-[#0c0c0f] hover:border-[#FACC15] hover:bg-[#FACC15]/5 active:border-[#FACC15] active:bg-[#FACC15]/10 active:scale-[0.985] cursor-pointer'
               }`}
             >
               <input
@@ -373,7 +389,7 @@ export default function SubmitPage() {
 
                     {mediaType === 'audio' && previewUrl && (
                       <div className="py-5 px-4 w-64 text-center space-y-2">
-                        <Music className="w-7 h-7 mx-auto text-amber-400/80 animate-pulse" />
+                        <Music className="w-7 h-7 mx-auto text-[#FACC15] animate-pulse" />
                         <audio src={previewUrl} controls className="w-full h-8" />
                       </div>
                     )}
@@ -393,7 +409,7 @@ export default function SubmitPage() {
                         e.stopPropagation();
                         clearFile();
                       }}
-                      className="absolute top-2 right-2 p-1.5 rounded-full bg-black/80 hover:bg-zinc-800 text-zinc-400 hover:text-white transition"
+                      className="absolute top-2 right-2 p-1.5 rounded-full bg-black/80 hover:bg-[#FACC15] hover:text-zinc-950 active:bg-[#FACC15] active:text-zinc-950 active:scale-90 text-zinc-400 transition-all duration-150 cursor-pointer"
                     >
                       <X size={14} />
                     </button>
@@ -411,11 +427,11 @@ export default function SubmitPage() {
                 </div>
               ) : (
                 <div className="space-y-3 pointer-events-none">
-                  <div className="w-12 h-12 rounded-full bg-zinc-900 border border-zinc-800 flex items-center justify-center mx-auto text-zinc-400">
+                  <div className="w-12 h-12 rounded-full bg-zinc-900 border border-zinc-800 flex items-center justify-center mx-auto text-zinc-400 group-hover:bg-[#FACC15] group-hover:text-zinc-950 group-hover:border-[#FACC15] group-active:bg-[#FACC15] group-active:text-zinc-950 group-active:border-[#FACC15] transition-colors duration-150">
                     <UploadCloud size={20} />
                   </div>
                   <div className="space-y-1">
-                    <p className="text-xs font-medium text-zinc-300">
+                    <p className="text-xs font-medium text-zinc-300 group-hover:text-[#FACC15] group-active:text-[#FACC15] transition-colors duration-150">
                       ファイルをドラッグ＆ドロップ、またはクリックして選択
                     </p>
                     <p className="text-[10px] font-mono text-zinc-500">
@@ -444,15 +460,15 @@ export default function SubmitPage() {
                   }}
                   onDragLeave={() => setIsCoverDragging(false)}
                   onDrop={handleCoverDrop}
-                  className={`p-4 rounded-xl border transition space-y-3 ${
+                  className={`p-4 rounded-xl border transition-colors duration-150 space-y-3 ${
                     isCoverDragging
-                      ? 'border-amber-400 bg-amber-950/20'
+                      ? 'border-[#FACC15] bg-[#FACC15]/10'
                       : 'border-zinc-800/90 bg-[#0b0b0e]'
                   }`}
                 >
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-mono text-zinc-300 uppercase tracking-wider flex items-center gap-1.5">
-                      <ImageIcon size={13} className="text-amber-400" />
+                      <ImageIcon size={13} className="text-[#FACC15]" />
                       <span>JACKET COVER ART / ジャケ写（任意）</span>
                     </label>
                     {coverPreviewUrl ? (
@@ -485,7 +501,7 @@ export default function SubmitPage() {
                         <button
                           type="button"
                           onClick={clearCover}
-                          className="absolute top-1 right-1 p-1 rounded-full bg-black/80 text-zinc-300 hover:text-white"
+                          className="absolute top-1 right-1 p-1 rounded-full bg-black/80 text-zinc-300 hover:bg-[#FACC15] hover:text-zinc-950 active:bg-[#FACC15] active:text-zinc-950 active:scale-90 transition-all duration-150 cursor-pointer"
                         >
                           <X size={11} />
                         </button>
@@ -500,8 +516,11 @@ export default function SubmitPage() {
                   ) : (
                     <button
                       type="button"
-                      onClick={() => coverInputRef.current?.click()}
-                      className="w-full py-3.5 px-4 rounded-lg border border-dashed border-zinc-800 hover:border-zinc-600 bg-[#0f0f13] text-xs font-mono text-zinc-400 hover:text-zinc-200 transition flex items-center justify-center gap-2 cursor-pointer"
+                      onClick={() => {
+                        triggerPageFlipHaptic();
+                        coverInputRef.current?.click();
+                      }}
+                      className="w-full py-3.5 px-4 rounded-lg border border-dashed border-zinc-800 hover:border-[#FACC15] hover:text-[#FACC15] hover:bg-[#FACC15]/5 active:border-[#FACC15] active:bg-[#FACC15]/10 active:text-[#FACC15] active:scale-[0.985] bg-[#0f0f13] text-xs font-mono text-zinc-400 transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer select-none"
                     >
                       <ImageIcon size={14} />
                       <span>ジャケット画像をドロップ、またはクリックして追加</span>
@@ -515,7 +534,7 @@ export default function SubmitPage() {
           {/* 作品名 */}
           <div className="space-y-2">
             <label className="text-xs font-mono text-zinc-400 uppercase tracking-wider block">
-              TITLE / 作品名 <span className="text-amber-400">*</span>
+              TITLE / 作品名 <span className="text-[#FACC15]">*</span>
             </label>
             <input
               type="text"
@@ -523,7 +542,7 @@ export default function SubmitPage() {
               onChange={(e) => setTitle(e.target.value)}
               placeholder="例: PLOOT"
               required
-              className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-lg px-4 py-2.5 text-xs font-sans placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 transition"
+              className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-lg px-4 py-2.5 text-xs font-sans placeholder:text-zinc-600 focus:outline-none focus:border-[#FACC15] transition-colors duration-150"
             />
           </div>
 
@@ -538,7 +557,7 @@ export default function SubmitPage() {
                 value={authorName}
                 onChange={(e) => setAuthorName(e.target.value)}
                 placeholder="未入力の場合は ANONYMOUS"
-                className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-lg px-4 py-2.5 text-xs font-mono placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 transition"
+                className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-lg px-4 py-2.5 text-xs font-mono placeholder:text-zinc-600 focus:outline-none focus:border-[#FACC15] transition-colors duration-150"
               />
             </div>
 
@@ -552,7 +571,7 @@ export default function SubmitPage() {
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
                 placeholder="例: TOKYO, SEOUL, LONDON..."
-                className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-lg px-4 py-2.5 text-xs font-mono placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 transition"
+                className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-lg px-4 py-2.5 text-xs font-mono placeholder:text-zinc-600 focus:outline-none focus:border-[#FACC15] transition-colors duration-150"
               />
             </div>
           </div>
@@ -566,14 +585,15 @@ export default function SubmitPage() {
               onChange={(e) => setCaption(e.target.value)}
               rows={3}
               placeholder="着想、インスパイアなど..."
-              className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-lg p-3 text-xs font-sans placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 transition resize-none"
+              className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-lg p-3 text-xs font-sans placeholder:text-zinc-600 focus:outline-none focus:border-[#FACC15] transition-colors duration-150 resize-none"
             />
           </div>
 
-          <button
+          <motion.button
             type="submit"
+            whileTap={file && title.trim() && currentZine && !uploading ? { scale: 0.96 } : undefined}
             disabled={!file || !title.trim() || !currentZine || uploading}
-            className="w-full py-3 rounded-lg bg-zinc-100 text-zinc-950 font-medium text-xs tracking-wider uppercase hover:bg-white disabled:opacity-30 disabled:cursor-not-allowed transition flex items-center justify-center gap-2 cursor-pointer shadow-md"
+            className="w-full py-3.5 rounded-lg bg-zinc-100 text-zinc-950 font-semibold text-xs tracking-wider uppercase hover:bg-[#FACC15] hover:shadow-[0_0_20px_rgba(250,204,21,0.45)] active:bg-[#FACC15] active:shadow-[0_0_24px_rgba(250,204,21,0.55)] disabled:opacity-30 disabled:pointer-events-none transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer shadow-md select-none"
           >
             {uploading ? (
               <>
@@ -583,11 +603,15 @@ export default function SubmitPage() {
             ) : (
               <span>今週号に寄稿する</span>
             )}
-          </button>
+          </motion.button>
 
           <p className="text-[10px] text-zinc-500 text-center font-mono leading-relaxed">
             寄稿により{' '}
-            <Link href="/privacy" className="underline underline-offset-4 hover:text-zinc-300 transition">
+            <Link
+              href="/privacy"
+              onClick={() => triggerPageFlipHaptic()}
+              className="underline underline-offset-4 hover:text-[#FACC15] active:text-[#FACC15] transition-colors"
+            >
               利用規約（不適切コンテンツの禁止）およびプライバシーポリシー
             </Link>{' '}
             に同意したものとみなされます。
