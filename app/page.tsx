@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '../src/lib/supabase';
 import { ensureCurrentWeeklyZine, getCurrentJstWeekInfo, MAX_POSTS_PER_ZINE } from '../src/lib/zine-auto';
+import { triggerPageFlipHaptic } from '../src/lib/native';
 import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
 import { Plus, BookOpen, Star, Loader2, ArrowRight, ArrowLeft } from 'lucide-react';
@@ -169,6 +170,7 @@ export default function BookshelfPage() {
   }, []);
 
   const handleSelectBook = (zine: any) => {
+    triggerPageFlipHaptic();
     setSelectedZine(zine);
     setIsOpening(false);
     router.prefetch(`/zine/${zine.id}`);
@@ -176,6 +178,7 @@ export default function BookshelfPage() {
 
   const handleStartOpening = () => {
     if (isOpening || !selectedZine) return;
+    triggerPageFlipHaptic();
     setIsOpening(true);
 
     const targetId = selectedZine.id;
@@ -190,6 +193,7 @@ export default function BookshelfPage() {
   };
 
   const handleCloseModal = useCallback(() => {
+    triggerPageFlipHaptic();
     setIsOpening(false);
     setSelectedZine(null);
   }, []);
@@ -248,7 +252,7 @@ export default function BookshelfPage() {
             <motion.div
               whileTap={!isOpening ? { scale: 0.98 } : undefined}
               onClick={handleStartOpening}
-              className="relative w-full max-w-xl aspect-[3/4] max-h-[66vh] flex items-center justify-center cursor-pointer select-none group"
+              className="relative w-full max-w-xl aspect-[3/4] max-h-[68vh] flex items-center justify-center cursor-pointer select-none group"
             >
               <div className="absolute inset-x-4 -bottom-6 h-14 bg-black/95 blur-2xl rounded-[100%] pointer-events-none" />
 
@@ -311,19 +315,17 @@ export default function BookshelfPage() {
                 </div>
               </motion.div>
             </motion.div>
-
-            {!isOpening && (
-              <p className="mt-8 text-xs font-mono text-zinc-500 tracking-wider text-center">
-                表紙をタップして、ページをめくる
-              </p>
-            )}
           </motion.div>
         )}
       </AnimatePresence>
 
       <div className="max-w-6xl w-full mx-auto px-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(2rem+env(safe-area-inset-bottom))] md:py-12 flex flex-col min-h-screen justify-between">
         <header className="flex justify-between items-center pb-8 border-b border-zinc-900/80">
-          <Link href="/" className="group flex items-center gap-3.5 active:scale-95 transition-transform duration-150 select-none">
+          <Link
+            href="/"
+            onClick={() => triggerPageFlipHaptic()}
+            className="group flex items-center gap-3.5 active:scale-95 transition-transform duration-150 select-none"
+          >
             <MyneMark className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 transition-transform duration-200 group-hover:scale-105 group-active:scale-95 shadow-md" />
             <div className="flex flex-col">
               <span
@@ -341,6 +343,7 @@ export default function BookshelfPage() {
           <div className="flex items-center gap-2.5">
             <Link
               href="/archive"
+              onClick={() => triggerPageFlipHaptic()}
               className="relative text-xs font-mono tracking-widest text-zinc-400 bg-zinc-950/60 hover:text-zinc-950 hover:bg-[#FACC15] hover:border-[#FACC15] active:text-zinc-950 active:bg-[#FACC15] active:border-[#FACC15] active:scale-95 px-3.5 py-2 rounded-lg border border-zinc-800 transition-all duration-150 select-none"
             >
               ARCHIVE
@@ -350,7 +353,8 @@ export default function BookshelfPage() {
             </Link>
             <Link
               href="/submit"
-              aria-label="寄稿する"
+              onClick={() => triggerPageFlipHaptic()}
+              aria-label="Submit"
               className="w-9 h-9 rounded-lg bg-zinc-100 text-zinc-950 flex items-center justify-center hover:bg-[#FACC15] hover:shadow-[0_0_16px_rgba(250,204,21,0.45)] active:bg-[#FACC15] active:shadow-[0_0_16px_rgba(250,204,21,0.55)] active:scale-90 transition-all duration-150 shadow-sm select-none"
             >
               <Plus size={17} strokeWidth={2.4} />
@@ -378,12 +382,13 @@ export default function BookshelfPage() {
           ) : zines.length === 0 ? (
             <div className="h-64 flex flex-col items-center justify-center border border-dashed border-zinc-900 rounded-xl p-8 text-center text-zinc-600 font-mono text-xs space-y-3">
               <BookOpen size={24} className="opacity-40" />
-              <p>現在公開されているZINEはありません</p>
+              <p className="tracking-widest uppercase">NO ISSUES PUBLISHED YET</p>
               <Link
                 href="/submit"
-                className="text-zinc-400 underline underline-offset-4 hover:text-[#FACC15] active:text-[#FACC15] transition-colors"
+                onClick={() => triggerPageFlipHaptic()}
+                className="text-zinc-400 underline underline-offset-4 hover:text-[#FACC15] active:text-[#FACC15] transition-colors tracking-wider uppercase"
               >
-                最初の作品を投稿してZINEを創刊する
+                CONTRIBUTE FIRST FRAGMENT →
               </Link>
             </div>
           ) : (
@@ -483,6 +488,7 @@ export default function BookshelfPage() {
             <span>Weekly Release</span>
             <Link
               href="/privacy"
+              onClick={() => triggerPageFlipHaptic()}
               className="hover:text-[#FACC15] active:text-[#FACC15] transition-colors underline underline-offset-4"
             >
               Privacy

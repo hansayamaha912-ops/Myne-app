@@ -10,7 +10,7 @@ import {
   requestDigestNotificationPermission,
   triggerSuccessHaptic,
 } from '../../src/lib/native';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -61,7 +61,6 @@ function ArchiveContent() {
 
     const fetchArchiveData = async () => {
       try {
-        // 1. 自分の寄稿一覧を取得
         const { data: ownData, error: ownErr } = await supabase
           .from('posts')
           .select('*, zines(id, title, volume, issue_year, issue_week)')
@@ -72,7 +71,6 @@ function ArchiveContent() {
         const ownList = ownData || [];
         setMyPosts(ownList);
 
-        // 自分の投稿についた STAR 数を集計（7日経過作品の振り返り用）
         if (ownList.length > 0) {
           const ownIds = ownList.map((p) => p.id);
           const { data: likesRows } = await supabase
@@ -87,7 +85,6 @@ function ArchiveContent() {
           setStarCountsByPost(countMap);
         }
 
-        // 2. 自分が STARRED した作品一覧を取得
         const { data: myLikes } = await supabase
           .from('post_likes')
           .select('post_id, created_at')
@@ -111,7 +108,6 @@ function ArchiveContent() {
           setStarredPosts(starredList);
         }
 
-        // 3. 各作品が収録ZINE内の何ページ目かを計算（直接ジャンプ用）
         const allPosts = [...ownList, ...starredList];
         const uniqueZineIds = Array.from(new Set(allPosts.map((p) => p.zine_id).filter(Boolean)));
         if (uniqueZineIds.length > 0) {
@@ -146,7 +142,6 @@ function ArchiveContent() {
     fetchArchiveData();
   }, []);
 
-  // 7日経過した作品（ダイジェスト対象）
   const maturedPosts = myPosts.filter(
     (p) => Date.now() - new Date(p.created_at).getTime() >= SEVEN_DAYS_MS
   );
@@ -156,7 +151,6 @@ function ArchiveContent() {
     0
   );
 
-  // 通知タップ（?digest=1）で開かれた場合は自動で開封＆スクロール
   useEffect(() => {
     if (!loading && isFromDigestNotification && maturedPosts.length > 0) {
       setActiveTab('works');
@@ -276,28 +270,28 @@ function ArchiveContent() {
           </Link>
 
           <span className="text-[11px] font-mono tracking-[0.22em] text-zinc-400 uppercase">
-            PERSONAL ARCHIVE
+            ARCHIVE
           </span>
 
           <Link
             href="/submit"
             onClick={() => triggerPageFlipHaptic()}
-            aria-label="寄稿する"
+            aria-label="Submit"
             className="w-9 h-9 rounded-lg bg-zinc-100 text-zinc-950 flex items-center justify-center hover:bg-[#FACC15] hover:shadow-[0_0_16px_rgba(250,204,21,0.45)] active:bg-[#FACC15] active:scale-90 transition-all duration-150 select-none"
           >
             <Plus size={17} strokeWidth={2.4} />
           </Link>
         </header>
 
-        {/* 7 DAYS STARRED DIGEST セクション */}
+        {/* 7 DAYS STARRED DIGEST */}
         <section ref={digestSectionRef} className="mt-8">
           <div className="rounded-2xl border border-zinc-800/90 bg-[#0d0d11] p-5 sm:p-6 space-y-4 shadow-xl">
             <div className="flex items-start justify-between gap-4">
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <div className="flex items-center gap-2">
                   <Sparkles size={13} className="text-[#FACC15]" />
                   <span className="text-[10px] font-mono tracking-[0.2em] text-[#FACC15] uppercase">
-                    7 DAYS STARRED DIGEST
+                    7-DAY DIGEST
                   </span>
                   {unreadDigestPosts.length > 0 && (
                     <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-[#FACC15] text-zinc-950">
@@ -305,18 +299,21 @@ function ArchiveContent() {
                     </span>
                   )}
                 </div>
-                <h2 className="text-base sm:text-lg font-semibold text-zinc-100">
-                  1週間後の静かな反響レポート
+                <h2
+                  style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
+                  className="text-base sm:text-lg font-bold tracking-wide text-zinc-100 uppercase"
+                >
+                  WEEKLY REFLECTION
                 </h2>
-                <p className="text-xs text-zinc-400 leading-relaxed">
-                  寄稿から7日が経過した断片に届いた STARRED のまとめです（7日未満の作品は静かに熟成中です）。
+                <p className="text-xs text-zinc-400 leading-relaxed font-normal">
+                  寄稿から7日が経過した断片に届いた STARRED の記録です。7日未満の作品は静かに熟成されます。
                 </p>
               </div>
             </div>
 
             {maturedPosts.length === 0 ? (
-              <div className="rounded-xl bg-zinc-950/80 border border-zinc-900 px-4 py-3.5 text-xs font-mono text-zinc-500 flex items-center justify-between">
-                <span>7日経過した寄稿作品はまだありません</span>
+              <div className="rounded-xl bg-zinc-950/80 border border-zinc-900 px-4 py-3.5 text-[11px] font-mono tracking-wider text-zinc-500 flex items-center justify-between uppercase">
+                <span>NO MATURED FRAGMENTS YET</span>
                 <span>{myPosts.length} PENDING</span>
               </div>
             ) : !digestRevealed && unreadDigestPosts.length > 0 ? (
@@ -327,22 +324,22 @@ function ArchiveContent() {
                 className="w-full py-3.5 px-4 rounded-xl bg-[#FACC15] text-zinc-950 font-mono text-xs font-bold tracking-[0.18em] uppercase hover:brightness-105 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-[0_0_24px_rgba(250,204,21,0.35)] select-none"
               >
                 <Star size={14} className="fill-zinc-950" />
-                <span>7日分の STARRED まとめを開く（{unreadDigestPosts.length}作品）</span>
+                <span>REVEAL DIGEST ({unreadDigestPosts.length})</span>
               </motion.button>
             ) : (
               <div className="space-y-3 pt-1">
                 <div className="rounded-xl bg-zinc-950 border border-zinc-800/80 p-4 flex items-center justify-between">
                   <div>
                     <p className="text-[10px] font-mono text-zinc-500 uppercase tracking-wider">
-                      TOTAL STARRED (7+ DAYS)
+                      TOTAL STARRED
                     </p>
                     <p className="text-2xl font-bold text-[#FACC15] font-mono mt-0.5 flex items-center gap-2">
                       <Star size={18} className="fill-[#FACC15]" />
                       <span>{totalMaturedStars}</span>
                     </p>
                   </div>
-                  <span className="text-[11px] font-mono text-zinc-400">
-                    {maturedPosts.length} FRAGMENTS MATURED
+                  <span className="text-[11px] font-mono text-zinc-400 uppercase">
+                    {maturedPosts.length} FRAGMENTS
                   </span>
                 </div>
 
@@ -371,7 +368,6 @@ function ArchiveContent() {
               </div>
             )}
 
-            {/* iOSアプリでまだ通知未許可の場合の控えめな有効化導線 */}
             {notifStatus === 'prompt' && (
               <div className="pt-2 border-t border-zinc-900 flex items-center justify-between gap-3 text-[11px] font-mono">
                 <span className="text-zinc-500 flex items-center gap-1.5">
@@ -389,9 +385,9 @@ function ArchiveContent() {
                       setNotifStatus('granted');
                     }
                   }}
-                  className="px-2.5 py-1 rounded border border-zinc-700 text-zinc-300 hover:border-[#FACC15] hover:text-[#FACC15] active:bg-[#FACC15] active:text-zinc-950 transition cursor-pointer"
+                  className="px-3 py-1.5 rounded border border-zinc-700 text-zinc-300 tracking-wider uppercase hover:border-[#FACC15] hover:text-[#FACC15] active:bg-[#FACC15] active:text-zinc-950 transition cursor-pointer"
                 >
-                  ON にする
+                  ENABLE
                 </button>
               </div>
             )}
@@ -441,13 +437,13 @@ function ArchiveContent() {
             myPosts.length === 0 ? (
               <div className="h-48 border border-dashed border-zinc-900 rounded-xl flex flex-col items-center justify-center text-center p-6 space-y-3 font-mono text-xs text-zinc-500">
                 <BookOpen size={22} className="opacity-40" />
-                <p>この端末から寄稿した作品はまだありません</p>
+                <p className="tracking-widest uppercase">NO CONTRIBUTIONS YET</p>
                 <Link
                   href="/submit"
                   onClick={() => triggerPageFlipHaptic()}
-                  className="text-zinc-300 underline underline-offset-4 hover:text-[#FACC15]"
+                  className="text-zinc-300 underline underline-offset-4 hover:text-[#FACC15] tracking-wider uppercase"
                 >
-                  最初の断片を寄稿する →
+                  SUBMIT FIRST FRAGMENT →
                 </Link>
               </div>
             ) : (
@@ -491,11 +487,11 @@ function ArchiveContent() {
                               </span>
                             )}
                           </div>
-                          <p className="text-[10px] font-mono text-zinc-500 truncate">
+                          <p className="text-[10px] font-mono text-zinc-500 truncate uppercase">
                             {post.zines?.title || 'WEEKLY ZINE'}
                             {isMatured
                               ? ` · ★ ${starCountsByPost[post.id] || 0} STARRED`
-                              : ` · 集計公開まであと ${daysLeft} 日`}
+                              : ` · ${daysLeft}D LEFT`}
                           </p>
                         </div>
                       </div>
@@ -510,7 +506,7 @@ function ArchiveContent() {
                                 pageNum ? `/zine/${post.zine_id}?p=${pageNum}` : `/zine/${post.zine_id}`
                               );
                             }}
-                            title="ZINEで開く"
+                            title="Open in ZINE"
                             className="p-2 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 hover:bg-[#FACC15] hover:text-zinc-950 hover:border-[#FACC15] active:scale-90 transition-all cursor-pointer"
                           >
                             <ExternalLink size={14} />
@@ -521,7 +517,7 @@ function ArchiveContent() {
                           type="button"
                           disabled={busyPostId === post.id}
                           onClick={() => handleToggleVisibility(post)}
-                          title={post.is_hidden ? '公開に戻す' : '非公開にする'}
+                          title={post.is_hidden ? 'Make Public' : 'Hide'}
                           className="p-2 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 hover:border-[#FACC15] hover:text-[#FACC15] active:scale-90 transition-all cursor-pointer"
                         >
                           {post.is_hidden ? <Eye size={14} /> : <EyeOff size={14} />}
@@ -531,7 +527,7 @@ function ArchiveContent() {
                           type="button"
                           disabled={busyPostId === post.id}
                           onClick={() => handleDeletePost(post)}
-                          title="完全に削除"
+                          title="Delete"
                           className="p-2 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 hover:border-rose-500 hover:text-rose-400 active:scale-90 transition-all cursor-pointer"
                         >
                           <Trash2 size={14} />
@@ -545,8 +541,8 @@ function ArchiveContent() {
           ) : starredPosts.length === 0 ? (
             <div className="h-48 border border-dashed border-zinc-900 rounded-xl flex flex-col items-center justify-center text-center p-6 space-y-2 font-mono text-xs text-zinc-500">
               <Star size={22} className="opacity-40" />
-              <p>STARRED した作品はまだありません</p>
-              <p className="text-[11px] text-zinc-600">
+              <p className="tracking-widest uppercase">NO STARRED FRAGMENTS YET</p>
+              <p className="text-[11px] font-sans text-zinc-600">
                 ZINE をめくりながら気になった断片に STAR を付けてみてください
               </p>
             </div>
@@ -594,7 +590,7 @@ function ArchiveContent() {
                     <button
                       type="button"
                       onClick={() => handleRemoveStar(post.id)}
-                      title="STAR を解除"
+                      title="Unstar"
                       className="p-2 rounded-lg bg-[#FACC15]/15 border border-[#FACC15]/40 text-[#FACC15] hover:bg-[#FACC15] hover:text-zinc-950 active:scale-90 transition-all cursor-pointer shrink-0"
                     >
                       <Star size={14} className="fill-current" />
@@ -615,7 +611,7 @@ export default function ArchivePage() {
     <Suspense
       fallback={
         <main className="min-h-screen bg-[#060608] flex items-center justify-center text-zinc-600 font-mono text-xs">
-          Loading Archive...
+          LOADING ARCHIVE...
         </main>
       }
     >
