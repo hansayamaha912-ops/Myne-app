@@ -1,4 +1,4 @@
-import { Montserrat, Open_Sans, Geist_Mono } from "next/font/google";
+import { Unbounded, IBM_Plex_Sans_JP, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import NotificationRouter from "../src/components/NotificationRouter";
@@ -9,16 +9,16 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-const montserrat = Montserrat({
-  variable: "--font-montserrat",
+const unbounded = Unbounded({
+  variable: "--font-unbounded",
   subsets: ["latin"],
-  weight: ["600", "700"],
+  weight: ["600", "700", "800"],
 });
 
-const openSans = Open_Sans({
-  variable: "--font-opensans",
+const ibmPlexSansJP = IBM_Plex_Sans_JP({
+  variable: "--font-ibm-plex-sans-jp",
   subsets: ["latin"],
-  weight: ["400", "600"],
+  weight: ["400", "500", "600"],
 });
 
 const geistMono = Geist_Mono({
@@ -35,7 +35,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="ja"
-      className={`${montserrat.variable} ${openSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${unbounded.variable} ${ibmPlexSansJP.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <NotificationRouter />
