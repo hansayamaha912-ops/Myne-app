@@ -12,7 +12,7 @@ export const viewport: Viewport = {
 const unbounded = Unbounded({
   variable: "--font-unbounded",
   subsets: ["latin"],
-  weight: ["600", "700", "800"],
+  weight: ["500", "600", "700", "800"],
 });
 
 const ibmPlexSansJP = IBM_Plex_Sans_JP({
