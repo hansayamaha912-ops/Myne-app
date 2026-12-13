@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useState, useRef } from 'react';
+import { Suspense, useEffect, useState, useRef, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '../../src/lib/supabase';
 import {
@@ -24,6 +24,10 @@ import {
   Bell,
   Sparkles,
   BookOpen,
+  KeyRound,
+  Copy,
+  Check,
+  RotateCcw,
 } from 'lucide-react';
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -49,22 +53,20 @@ function ArchiveContent() {
   const [busyPostId, setBusyPostId] = useState<string | null>(null);
   const [notifStatus, setNotifStatus] = useState<'granted' | 'denied' | 'prompt' | 'unsupported'>('unsupported');
 
-  useEffect(() => {
-    let cid = localStorage.getItem('zine_client_id');
-    if (!cid) {
-      cid = 'client_' + Math.random().toString(36).substring(2) + Date.now().toString(36);
-      localStorage.setItem('zine_client_id', cid);
-    }
-    setClientId(cid);
+  // ARCHIVE KEY（引き継ぎコード）用ステート
+  const [copiedKey, setCopiedKey] = useState(false);
+  const [restoreInput, setRestoreInput] = useState('');
+  const [restoring, setRestoring] = useState(false);
+  const [restoreFeedback, setRestoreFeedback] = useState<'success' | 'invalid' | null>(null);
 
-    getDigestNotificationStatus().then(setNotifStatus);
-
-    const fetchArchiveData = async () => {
+  const fetchArchiveData = useCallback(
+    async (targetClientId: string) => {
+      setLoading(true);
       try {
         const { data: ownData, error: ownErr } = await supabase
           .from('posts')
           .select('*, zines(id, title, volume, issue_year, issue_week)')
-          .eq('client_id', cid)
+          .eq('client_id', targetClientId)
           .order('created_at', { ascending: false });
 
         if (ownErr) throw ownErr;
@@ -83,12 +85,14 @@ function ArchiveContent() {
             countMap[row.post_id] = (countMap[row.post_id] || 0) + 1;
           });
           setStarCountsByPost(countMap);
+        } else {
+          setStarCountsByPost({});
         }
 
         const { data: myLikes } = await supabase
           .from('post_likes')
           .select('post_id, created_at')
-          .eq('client_id', cid)
+          .eq('client_id', targetClientId)
           .order('created_at', { ascending: false });
 
         const likedIds = (myLikes || []).map((l) => l.post_id);
@@ -106,6 +110,8 @@ function ArchiveContent() {
             (a, b) => (orderMap.get(a.id) ?? 0) - (orderMap.get(b.id) ?? 0)
           );
           setStarredPosts(starredList);
+        } else {
+          setStarredPosts([]);
         }
 
         const allPosts = [...ownList, ...starredList];
@@ -131,16 +137,29 @@ function ArchiveContent() {
             });
           });
           setPageNumberByPost(pageMap);
+        } else {
+          setPageNumberByPost({});
         }
       } catch (err) {
         console.error('Failed to load archive:', err);
       } finally {
         setLoading(false);
       }
-    };
+    },
+    [supabase]
+  );
 
-    fetchArchiveData();
-  }, []);
+  useEffect(() => {
+    let cid = localStorage.getItem('zine_client_id');
+    if (!cid) {
+      cid = 'client_' + Math.random().toString(36).substring(2) + Date.now().toString(36);
+      localStorage.setItem('zine_client_id', cid);
+    }
+    setClientId(cid);
+
+    getDigestNotificationStatus().then(setNotifStatus);
+    fetchArchiveData(cid);
+  }, [fetchArchiveData]);
 
   const maturedPosts = myPosts.filter(
     (p) => Date.now() - new Date(p.created_at).getTime() >= SEVEN_DAYS_MS
@@ -256,6 +275,43 @@ function ArchiveContent() {
     }
   };
 
+  const handleCopyArchiveKey = async () => {
+    if (!clientId) return;
+    triggerPageFlipHaptic();
+    try {
+      await navigator.clipboard.writeText(clientId);
+      setCopiedKey(true);
+      setTimeout(() => setCopiedKey(false), 2200);
+    } catch {
+      alert(clientId);
+    }
+  };
+
+  const handleRestoreArchiveKey = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = restoreInput.trim();
+    if (!trimmed || trimmed.length < 8 || trimmed === clientId || restoring) {
+      setRestoreFeedback('invalid');
+      setTimeout(() => setRestoreFeedback(null), 2500);
+      return;
+    }
+
+    triggerPageFlipHaptic();
+    setRestoring(true);
+    setRestoreFeedback(null);
+
+    localStorage.setItem('zine_client_id', trimmed);
+    setClientId(trimmed);
+    setDigestRevealed(false);
+    await fetchArchiveData(trimmed);
+
+    triggerSuccessHaptic();
+    setRestoring(false);
+    setRestoreInput('');
+    setRestoreFeedback('success');
+    setTimeout(() => setRestoreFeedback(null), 3000);
+  };
+
   return (
     <main className="min-h-screen bg-[#060608] text-zinc-100 selection:bg-zinc-800 px-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(3rem+env(safe-area-inset-bottom))] md:py-12">
       <div className="max-w-3xl mx-auto flex flex-col min-h-[85vh]">
@@ -300,7 +356,7 @@ function ArchiveContent() {
                   )}
                 </div>
                 <h2
-                  style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
+                  style={{ fontFamily: 'var(--font-unbounded), sans-serif' }}
                   className="text-base sm:text-lg font-bold tracking-wide text-zinc-100 uppercase"
                 >
                   WEEKLY REFLECTION
@@ -600,6 +656,85 @@ function ArchiveContent() {
               })}
             </div>
           )}
+        </section>
+
+        {/* ARCHIVE KEY（アカウント不要の端末間引き継ぎパネル） */}
+        <section className="mt-12 pt-8 border-t border-zinc-900">
+          <div className="rounded-2xl border border-zinc-900 bg-[#0b0b0f] p-5 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1">
+                <p className="text-[10px] font-mono tracking-[0.2em] text-zinc-400 uppercase flex items-center gap-1.5">
+                  <KeyRound size={12} className="text-[#FACC15]" />
+                  <span>ARCHIVE KEY</span>
+                </p>
+                <p className="text-xs text-zinc-500 font-normal leading-relaxed">
+                  アカウント登録なしで Web と iOS アプリ間・機種変更時に寄稿履歴と STARRED を引き継ぐための識別キーです。
+                </p>
+              </div>
+            </div>
+
+            {/* 現在のキー表示＆コピー */}
+            <div className="flex items-center gap-2">
+              <div className="flex-1 bg-zinc-950 border border-zinc-800/90 rounded-lg px-3.5 py-2.5 text-[11px] font-mono text-zinc-300 truncate select-all">
+                {clientId || 'LOADING...'}
+              </div>
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.94 }}
+                onClick={handleCopyArchiveKey}
+                className="shrink-0 px-3.5 py-2.5 rounded-lg bg-zinc-900 border border-zinc-700 text-[11px] font-mono tracking-wider uppercase text-zinc-200 hover:bg-[#FACC15] hover:text-zinc-950 hover:border-[#FACC15] active:bg-[#FACC15] active:text-zinc-950 transition-all duration-150 flex items-center gap-1.5 cursor-pointer select-none"
+              >
+                {copiedKey ? (
+                  <>
+                    <Check size={13} />
+                    <span>COPIED</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy size={13} />
+                    <span>COPY KEY</span>
+                  </>
+                )}
+              </motion.button>
+            </div>
+
+            {/* 別端末からの復元フォーム */}
+            <form onSubmit={handleRestoreArchiveKey} className="flex items-center gap-2 pt-1">
+              <input
+                type="text"
+                value={restoreInput}
+                onChange={(e) => setRestoreInput(e.target.value)}
+                placeholder="別端末の ARCHIVE KEY を貼り付けて復元"
+                className="flex-1 bg-zinc-950 border border-zinc-800/90 rounded-lg px-3.5 py-2.5 text-xs font-mono text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-[#FACC15] transition-colors"
+              />
+              <motion.button
+                type="submit"
+                whileTap={{ scale: 0.94 }}
+                disabled={!restoreInput.trim() || restoring}
+                className="shrink-0 px-3.5 py-2.5 rounded-lg bg-zinc-100 text-zinc-950 font-mono font-bold text-[11px] tracking-wider uppercase hover:bg-[#FACC15] active:bg-[#FACC15] disabled:opacity-30 disabled:pointer-events-none transition-all duration-150 flex items-center gap-1.5 cursor-pointer select-none"
+              >
+                {restoring ? (
+                  <Loader2 size={13} className="animate-spin" />
+                ) : (
+                  <>
+                    <RotateCcw size={12} />
+                    <span>RESTORE</span>
+                  </>
+                )}
+              </motion.button>
+            </form>
+
+            {restoreFeedback === 'success' && (
+              <p className="text-[11px] font-mono text-[#FACC15] tracking-wider">
+                ✓ ARCHIVE RESTORED
+              </p>
+            )}
+            {restoreFeedback === 'invalid' && (
+              <p className="text-[11px] font-mono text-rose-400 tracking-wider">
+                無効なキー、または現在と同じキーです
+              </p>
+            )}
+          </div>
         </section>
       </div>
     </main>
