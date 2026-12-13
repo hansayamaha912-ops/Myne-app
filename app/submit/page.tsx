@@ -6,8 +6,11 @@ import { createClient } from '../../src/lib/supabase';
 import { ensureCurrentWeeklyZine, MAX_POSTS_PER_ZINE } from '../../src/lib/zine-auto';
 import {
   scheduleWeeklyDigestNotification,
+  getDigestNotificationStatus,
+  requestDigestNotificationPermission,
   triggerPageFlipHaptic,
   triggerStarHaptic,
+  triggerSuccessHaptic,
 } from '../../src/lib/native';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -21,6 +24,8 @@ import {
   Check,
   Calendar,
   MapPin,
+  Bell,
+  BellRing,
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -50,6 +55,11 @@ export default function SubmitPage() {
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
 
+  // 通知許可ステート
+  const [notifStatus, setNotifStatus] = useState<'granted' | 'denied' | 'prompt' | 'unsupported'>('unsupported');
+  const [requestingNotif, setRequestingNotif] = useState(false);
+  const [postCompletePrompt, setPostCompletePrompt] = useState<{ zineId: string; postTitle: string } | null>(null);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
 
@@ -68,7 +78,28 @@ export default function SubmitPage() {
       }
     };
     initCurrentIssue();
+
+    getDigestNotificationStatus().then((status) => {
+      setNotifStatus(status);
+    });
   }, []);
+
+  const handleEnableDigestNotification = async () => {
+    if (requestingNotif) return;
+    triggerPageFlipHaptic();
+    setRequestingNotif(true);
+    const granted = await requestDigestNotificationPermission();
+    setRequestingNotif(false);
+    if (granted) {
+      triggerSuccessHaptic();
+      setNotifStatus('granted');
+      localStorage.setItem('myne_notif_prompted', 'true');
+    } else {
+      const latest = await getDigestNotificationStatus();
+      setNotifStatus(latest);
+      localStorage.setItem('myne_notif_prompted', 'true');
+    }
+  };
 
   const detectMediaType = async (targetFile: File): Promise<MediaType> => {
     const mime = targetFile.type.toLowerCase();
@@ -201,7 +232,6 @@ export default function SubmitPage() {
     setUploadProgress(10);
 
     try {
-      // 投稿直前にも最新の受け入れ可能ボリュームを確認（50件到達時は自動で次巻へ）
       const targetZine = await ensureCurrentWeeklyZine(supabase);
       if (!targetZine) throw new Error('収録先の号を取得できませんでした');
 
@@ -251,10 +281,11 @@ export default function SubmitPage() {
 
       setUploadProgress(80);
 
+      const trimmedTitle = title.trim();
       const { error: postError } = await supabase.from('posts').insert([
         {
           zine_id: targetZine.id,
-          title: title.trim(),
+          title: trimmedTitle,
           author_name: authorName.trim() || 'ANONYMOUS',
           location: location.trim() ? location.trim().toUpperCase() : null,
           caption: caption.trim() || null,
@@ -269,12 +300,25 @@ export default function SubmitPage() {
       if (postError) throw postError;
 
       setUploadProgress(100);
-      triggerStarHaptic();
-      await scheduleWeeklyDigestNotification(title.trim());
+      triggerSuccessHaptic();
 
-      setTimeout(() => {
-        router.push(`/zine/${targetZine.id}`);
-      }, 600);
+      const currentPerm = await getDigestNotificationStatus();
+      const hasPromptedBefore = localStorage.getItem('myne_notif_prompted') === 'true';
+
+      if (currentPerm === 'granted') {
+        await scheduleWeeklyDigestNotification(trimmedTitle);
+        setTimeout(() => {
+          router.push(`/zine/${targetZine.id}`);
+        }, 550);
+      } else if (currentPerm === 'prompt' && !hasPromptedBefore) {
+        // 初回寄稿時のみ、完了画面で自然に通知許可を提案
+        setUploading(false);
+        setPostCompletePrompt({ zineId: targetZine.id, postTitle: trimmedTitle });
+      } else {
+        setTimeout(() => {
+          router.push(`/zine/${targetZine.id}`);
+        }, 550);
+      }
     } catch (err: any) {
       console.error('Submission failed:', err);
       alert('寄稿の送信に失敗しました: ' + (err.message || '通信環境をご確認ください'));
@@ -284,6 +328,77 @@ export default function SubmitPage() {
 
   return (
     <main className="min-h-screen bg-[#060608] text-zinc-100 flex flex-col justify-between px-6 md:px-12 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] md:py-12 relative selection:bg-zinc-800">
+      {/* 初回寄稿完了時の自然な通知案内モーダル */}
+      <AnimatePresence>
+        {postCompletePrompt && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[1100] bg-black/85 backdrop-blur-md flex items-center justify-center p-6"
+          >
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0, y: 12 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.95, opacity: 0, y: 12 }}
+              className="w-full max-w-sm bg-[#101014] border border-zinc-800 rounded-2xl p-6 space-y-5 shadow-2xl"
+            >
+              <div className="w-11 h-11 rounded-xl bg-[#FACC15]/15 border border-[#FACC15]/40 text-[#FACC15] flex items-center justify-center">
+                <BellRing size={20} />
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-[10px] font-mono tracking-[0.2em] text-[#FACC15] uppercase">
+                  FRAGMENT PUBLISHED
+                </p>
+                <h2 className="text-lg font-semibold text-zinc-100 leading-snug">
+                  7日後に反響をまとめますか？
+                </h2>
+                <p className="text-xs text-zinc-400 leading-relaxed">
+                  MYNE はリアルタイムの通知を送りません。代わりに寄稿から7日後、集まった STARRED の記録を一度だけ静かにお知らせします。
+                </p>
+              </div>
+
+              <div className="space-y-2.5 pt-1 font-mono text-xs">
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.96 }}
+                  disabled={requestingNotif}
+                  onClick={async () => {
+                    triggerPageFlipHaptic();
+                    setRequestingNotif(true);
+                    const granted = await requestDigestNotificationPermission();
+                    localStorage.setItem('myne_notif_prompted', 'true');
+                    if (granted) {
+                      triggerSuccessHaptic();
+                      await scheduleWeeklyDigestNotification(postCompletePrompt.postTitle);
+                    }
+                    setRequestingNotif(false);
+                    router.push(`/zine/${postCompletePrompt.zineId}`);
+                  }}
+                  className="w-full py-3.5 px-4 rounded-xl bg-[#FACC15] text-zinc-950 font-bold tracking-wider uppercase hover:brightness-105 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-[0_0_20px_rgba(250,204,21,0.35)]"
+                >
+                  <Bell size={14} />
+                  <span>7日後の通知を受け取る</span>
+                </motion.button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerPageFlipHaptic();
+                    localStorage.setItem('myne_notif_prompted', 'true');
+                    router.push(`/zine/${postCompletePrompt.zineId}`);
+                  }}
+                  className="w-full py-2.5 px-4 rounded-xl text-zinc-500 hover:text-zinc-200 transition text-[11px] cursor-pointer"
+                >
+                  あとで（ARCHIVE でいつでも確認できます）
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <header className="max-w-2xl w-full mx-auto flex items-center justify-between pb-6 border-b border-zinc-900/90">
         <Link
           href="/"
@@ -588,6 +703,36 @@ export default function SubmitPage() {
               className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-lg p-3 text-xs font-sans placeholder:text-zinc-600 focus:outline-none focus:border-[#FACC15] transition-colors duration-150 resize-none"
             />
           </div>
+
+          {/* 7日後ダイジェスト通知のオプトインバー（iOSアプリで未許可時のみ穏やかに表示） */}
+          {notifStatus === 'prompt' && (
+            <div className="rounded-xl border border-zinc-800/90 bg-[#0c0c10] p-4 flex items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <p className="text-[11px] font-mono text-zinc-200 flex items-center gap-1.5">
+                  <Bell size={12} className="text-[#FACC15]" />
+                  <span>7 DAYS DIGEST / 1週間後の振り返り通知</span>
+                </p>
+                <p className="text-[11px] text-zinc-500">
+                  リアルタイム通知はオフのまま、7日後に STARRED のまとめだけを届けます
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleEnableDigestNotification}
+                disabled={requestingNotif}
+                className="shrink-0 px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900 text-[11px] font-mono text-zinc-200 hover:border-[#FACC15] hover:text-[#FACC15] active:bg-[#FACC15] active:text-zinc-950 active:scale-95 transition-all cursor-pointer select-none"
+              >
+                {requestingNotif ? '...' : '有効にする'}
+              </button>
+            </div>
+          )}
+
+          {notifStatus === 'granted' && (
+            <div className="rounded-xl border border-zinc-900 bg-[#0a0a0d] px-4 py-2.5 flex items-center gap-2 text-[11px] font-mono text-zinc-500">
+              <Check size={12} className="text-[#FACC15]" />
+              <span>7 DAYS DIGEST ON — 寄稿から7日後に ARCHIVE へ通知します</span>
+            </div>
+          )}
 
           <motion.button
             type="submit"

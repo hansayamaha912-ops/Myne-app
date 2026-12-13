@@ -1,6 +1,7 @@
 import { Montserrat, Open_Sans, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
+import NotificationRouter from "../src/components/NotificationRouter";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -36,7 +37,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="ja"
       className={`${montserrat.variable} ${openSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <NotificationRouter />
+        {children}
+      </body>
     </html>
   );
 }
