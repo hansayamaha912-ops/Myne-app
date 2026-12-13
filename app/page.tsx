@@ -218,8 +218,8 @@ export default function BookshelfPage() {
               <MyneMark className="w-14 h-14 shadow-[0_12px_32px_rgba(250,204,21,0.18)]" />
               <div className="space-y-2">
                 <h1
-                  style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
-                  className="text-3xl md:text-4xl font-bold tracking-[0.28em] text-zinc-100 pl-[0.28em]"
+                  style={{ fontFamily: 'var(--font-unbounded), sans-serif' }}
+                  className="text-3xl md:text-4xl font-bold tracking-[0.22em] text-zinc-100 pl-[0.22em]"
                 >
                   MYNE
                 </h1>
@@ -308,7 +308,12 @@ export default function BookshelfPage() {
                     <Star size={10} className="fill-amber-400" />
                     <span>WEEK {selectedZine.issue_week.toString().padStart(2, '0')} / {selectedZine.issue_year}</span>
                   </div>
-                  <h3 className="text-xl font-medium text-zinc-100">{selectedZine.title}</h3>
+                  <h3
+                    style={{ fontFamily: 'var(--font-unbounded), var(--font-ibm-plex-sans-jp), sans-serif' }}
+                    className="text-lg sm:text-xl font-bold tracking-wide text-zinc-100"
+                  >
+                    {selectedZine.title}
+                  </h3>
                   <p className="text-xs text-zinc-500 font-mono">
                     {selectedZine.posts?.length || 0} / {MAX_POSTS_PER_ZINE} FRAGMENTS
                   </p>
@@ -329,8 +334,8 @@ export default function BookshelfPage() {
             <MyneMark className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 transition-transform duration-200 group-hover:scale-105 group-active:scale-95 shadow-md" />
             <div className="flex flex-col">
               <span
-                style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
-                className="text-2xl sm:text-[26px] font-bold tracking-[0.26em] text-white group-hover:text-[#FACC15] group-active:text-[#FACC15] transition-colors duration-150 leading-none"
+                style={{ fontFamily: 'var(--font-unbounded), sans-serif' }}
+                className="text-xl sm:text-2xl font-bold tracking-[0.2em] text-white group-hover:text-[#FACC15] group-active:text-[#FACC15] transition-colors duration-150 leading-none"
               >
                 MYNE
               </span>
@@ -460,7 +465,10 @@ export default function BookshelfPage() {
                             <Star size={10} className="fill-amber-400" />
                             <span>WEEK {zine.issue_week.toString().padStart(2, '0')} / {zine.issue_year}</span>
                           </div>
-                          <h3 className="text-lg font-medium text-zinc-100 tracking-wide line-clamp-1 group-hover:text-white group-active:text-[#FACC15] transition-colors duration-150">
+                          <h3
+                            style={{ fontFamily: 'var(--font-unbounded), var(--font-ibm-plex-sans-jp), sans-serif' }}
+                            className="text-base sm:text-lg font-bold text-zinc-100 tracking-wide line-clamp-1 group-hover:text-white group-active:text-[#FACC15] transition-colors duration-150"
+                          >
                             {zine.title}
                           </h3>
                           <div className="flex items-center justify-between pt-3 border-t border-zinc-800/60 text-[10px] font-mono text-zinc-500">
