@@ -118,9 +118,11 @@ export default function AboutPage() {
                   流れて消えるタイムラインの残骸から、週に1冊の「めくれる本棚」を組み立てるためのツールキット
                 </span>
               </li>
-              <li className="flex items-baseline gap-4">
+             <li className="flex items-baseline gap-4">
                 <span className="font-mono text-xs text-zinc-500 shrink-0">c.</span>
-                <span className="text-zinc-500 font-mono text-sm">+</span>
+                <span>
+                  写真・3D・音・言葉がジャンルを超えて隣り合う、創造の断片のコレクション
+                </span>
               </li>
             </ol>
 
