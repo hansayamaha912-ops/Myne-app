@@ -1,6 +1,8 @@
 'use client';
 
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { motion, AnimatePresence } from 'framer-motion';
 import { triggerPageFlipHaptic } from '../../src/lib/native';
 import {
   ArrowUpRight,
@@ -36,28 +38,65 @@ const SECRETS = [
   },
 ];
 
-const MECHANICS = [
+const SHOWCASE_STEPS = [
   {
-    step: '01',
-    label: 'FRAGMENT',
-    title: '断片を置く',
-    desc: '写真、映像、音源、3Dモデル（.glb）、そしてテキスト。アカウント登録なしで、手元の断片をそのまま今週の号に預けられます。',
+    id: 'capture',
+    title: 'Capture',
+    subtitle: '断片を置く（File & Text）',
+    desc: '写真、音源、3Dモデル（.glb）、そしてテキスト。アカウント登録なしで、手元の断片をそのまま今週の号に預けられます。',
+    mobileBadge: 'SUBMIT · FILE / TEXT',
+    mobileTitle: '未公開の断片をそのまま投稿',
+    screenTag: 'ISSUE VOL.01 · SUBMIT',
+    screenHeadline: 'DROP FRAGMENT OR WRITE TEXT',
+    accent: '#FACC15',
   },
   {
-    step: '02',
-    label: 'EDITION',
-    title: '50ページで1冊になる',
-    desc: '毎週1冊だけ発行されるデジタルZINE。白マットの額縁に1点ずつ収められ、タイムラインではなく本のようにページをめくって鑑賞します。',
+    id: 'curate',
+    title: 'Curate',
+    subtitle: '50ページで1冊になる',
+    desc: '毎週1冊だけ発行されるデジタルZINE。白マットの額縁に1点ずつ収められ、本のようにページをめくって鑑賞します。',
+    mobileBadge: 'PAGE 04 / 50',
+    mobileTitle: '白マットの額縁と紙めくり体験',
+    screenTag: 'VOL.01 · WHITE MAT VIEWER',
+    screenHeadline: 'NO INFINITE FEED. JUST ONE PAGE.',
+    accent: '#FAFAFA',
   },
   {
-    step: '03',
-    label: '7-DAY DIGEST',
-    title: '7日後に反響が返る',
-    desc: '他人のいいね数は一切見えません。あなたが受け取った STARRED の記録だけが、寄稿から7日後に静かなダイジェストとして届きます。',
+    id: 'star',
+    title: 'Star',
+    subtitle: '公開いいね数なしの静かな記録',
+    desc: '他人のいいね数は一切見えません。心が動いた断片にだけ、自分だけの STAR を静かに残します。',
+    mobileBadge: '★ STARRED',
+    mobileTitle: '公開数字ゼロ・自分だけの保存',
+    screenTag: 'PRIVATE APPRECIATION',
+    screenHeadline: 'WHERE FRAGMENTS BECOME STARRED',
+    accent: '#FACC15',
+  },
+  {
+    id: 'reflect',
+    title: 'Reflect',
+    subtitle: '7日後に一度だけ届く反響',
+    desc: 'リアルタイム通知を遮断し、寄稿から7日が経過した作品に届いた STARRED の記録だけがまとめて届きます。',
+    mobileBadge: '7-DAY DIGEST · NEW',
+    mobileTitle: '1週間後に届く静かなダイジェスト',
+    screenTag: 'ARCHIVE · WEEKLY REFLECTION',
+    screenHeadline: '7-DAY QUIET REFLECTION DIGEST',
+    accent: '#FACC15',
   },
 ];
 
 export default function AboutPage() {
+  const [activeStep, setActiveStep] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+
+  useEffect(() => {
+    if (isPaused) return;
+    const timer = setInterval(() => {
+      setActiveStep((prev) => (prev + 1) % SHOWCASE_STEPS.length);
+    }, 3800);
+    return () => clearInterval(timer);
+  }, [isPaused]);
+
   return (
     <main className="min-h-screen bg-[#060608] text-zinc-100 selection:bg-[#FACC15] selection:text-zinc-950 px-6 md:px-12 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(4rem+env(safe-area-inset-bottom))]">
       {/* トップナビゲーション */}
@@ -118,7 +157,7 @@ export default function AboutPage() {
                   流れて消えるタイムラインの残骸から、週に1冊の「めくれる本棚」を組み立てるためのツールキット
                 </span>
               </li>
-             <li className="flex items-baseline gap-4">
+              <li className="flex items-baseline gap-4">
                 <span className="font-mono text-xs text-zinc-500 shrink-0">c.</span>
                 <span>
                   写真・3D・音・言葉がジャンルを超えて隣り合う、創造の断片のコレクション
@@ -151,7 +190,217 @@ export default function AboutPage() {
           </div>
         </section>
 
-        {/* ビジュアル・ショーケース（実際の誌面イメージ・UIモックギャラリー） */}
+        {/* HOW IT WORKS（Are.na 風 自動切り替え＆クリック連動ショーケース） */}
+        <section
+          onMouseEnter={() => setIsPaused(true)}
+          onMouseLeave={() => setIsPaused(false)}
+          className="py-16 md:py-24 border-b border-zinc-900 space-y-10"
+        >
+          <div className="flex items-center justify-between">
+            <h2 className="text-base sm:text-lg font-semibold text-zinc-100 tracking-wide">
+              How it works
+            </h2>
+            <span className="text-[10px] font-mono text-zinc-500 tracking-widest uppercase">
+              {isPaused ? 'PAUSED' : 'AUTO PLAYING'} · 0{activeStep + 1} / 0{SHOWCASE_STEPS.length}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+            {/* 左側：デスクトップ＋iPhone 重ねモックアップ */}
+            <div className="lg:col-span-8 relative pb-8 sm:pb-10 pr-0 sm:pr-4">
+              {/* デスクトップ枠 */}
+              <div className="rounded-2xl border border-zinc-800 bg-[#0b0b0f] shadow-[0_24px_70px_rgba(0,0,0,0.85)] overflow-hidden">
+                {/* ブラウザ上部バー */}
+                <div className="px-4 py-2.5 border-b border-zinc-900 bg-zinc-950/90 flex items-center justify-between">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-zinc-800" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-zinc-800" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-zinc-800" />
+                  </div>
+                  <span className="text-[10px] font-mono text-zinc-500 tracking-widest">
+                    MYNE ARCHIVE — {SHOWCASE_STEPS[activeStep].screenTag}
+                  </span>
+                  <span className="w-8" />
+                </div>
+
+                {/* デスクトップ画面コンテンツ（切り替えアニメーション） */}
+                <div className="p-6 sm:p-10 min-h-[300px] sm:min-h-[360px] flex items-center justify-center bg-[#07070a] relative overflow-hidden">
+                  <AnimatePresence mode="wait">
+                    <motion.div
+                      key={SHOWCASE_STEPS[activeStep].id}
+                      initial={{ opacity: 0, y: 14, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -14, scale: 0.98 }}
+                      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                      className="w-full max-w-md"
+                    >
+                      {activeStep === 0 && (
+                        <div className="rounded-xl border border-zinc-800 bg-[#0e0e13] p-6 space-y-4">
+                          <div className="flex items-center justify-between font-mono text-[10px]">
+                            <span className="text-zinc-400">FRAGMENT TYPE</span>
+                            <div className="flex gap-1">
+                              <span className="px-2 py-0.5 rounded bg-[#FACC15] text-zinc-950 font-bold">
+                                FILE
+                              </span>
+                              <span className="px-2 py-0.5 rounded bg-zinc-900 text-zinc-400">
+                                TEXT
+                              </span>
+                            </div>
+                          </div>
+                          <div className="border-2 border-dashed border-[#FACC15]/60 bg-[#FACC15]/5 rounded-xl p-6 text-center space-y-2 font-mono">
+                            <p className="text-xs text-[#FACC15] tracking-wider">
+                              DROP IMAGE / AUDIO / .GLB / TEXT
+                            </p>
+                            <p className="text-[10px] text-zinc-500">
+                              MAX 50MB · ZERO ACCOUNT REQUIRED
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
+                      {activeStep === 1 && (
+                        <div className="rounded-xl border border-zinc-800 bg-[#0e0e13] p-5 space-y-3">
+                          <div className="bg-[#ffffff] rounded-lg p-6 text-zinc-900 space-y-3 shadow-inner">
+                            <span className="text-[9px] font-mono tracking-[0.22em] text-zinc-400 block">
+                              WHITE MAT EDITION · NO. 04
+                            </span>
+                            <p className="text-sm font-sans font-medium leading-relaxed">
+                              「完成させる前に、まず棚に置いてみる。隣り合う誰かの音や3Dと並ぶことで、新しい文脈が生まれる。」
+                            </p>
+                          </div>
+                          <div className="flex items-center justify-between font-mono text-[10px] text-zinc-400 pt-1">
+                            <span>MIDNIGHT NOTE #04</span>
+                            <span>PAGE 04 / 50</span>
+                          </div>
+                        </div>
+                      )}
+
+                      {activeStep === 2 && (
+                        <div className="rounded-xl border border-zinc-800 bg-[#0e0e13] p-6 flex flex-col items-center text-center space-y-4">
+                          <div className="w-16 h-16 rounded-2xl bg-[#FACC15]/15 border border-[#FACC15]/50 flex items-center justify-center shadow-[0_0_30px_rgba(250,204,21,0.25)]">
+                            <Star size={28} className="text-[#FACC15] fill-[#FACC15]" />
+                          </div>
+                          <div className="space-y-1">
+                            <p className="text-xs font-mono font-bold tracking-[0.2em] text-[#FACC15]">
+                              ★ STARRED PRIVATELY
+                            </p>
+                            <p className="text-xs text-zinc-400">
+                              公開いいね数は非表示。あなたのアーカイブだけに静かに保存されます。
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
+                      {activeStep === 3 && (
+                        <div className="rounded-xl border border-zinc-800 bg-[#0e0e13] p-6 space-y-4">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10px] font-mono tracking-[0.2em] text-[#FACC15]">
+                              7-DAY DIGEST
+                            </span>
+                            <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-[#FACC15] text-zinc-950">
+                              NEW
+                            </span>
+                          </div>
+                          <div className="rounded-lg bg-zinc-950 border border-zinc-800 p-4 flex items-center justify-between font-mono">
+                            <div>
+                              <span className="text-[10px] text-zinc-500 block">
+                                WEEKLY REFLECTION
+                              </span>
+                              <span className="text-xl font-bold text-[#FACC15]">
+                                ★ 12 STARRED
+                              </span>
+                            </div>
+                            <span className="text-[10px] text-zinc-400">
+                              7 DAYS AFTER POST
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                    </motion.div>
+                  </AnimatePresence>
+                </div>
+              </div>
+
+              {/* 左下に重なる iPhone モックアップ */}
+              <div className="hidden sm:block absolute -bottom-2 -left-4 w-56 rounded-[26px] border-2 border-zinc-800 bg-[#060608] p-3.5 shadow-[0_20px_50px_rgba(0,0,0,0.95)] z-20">
+                <div className="w-12 h-1 rounded-full bg-zinc-800 mx-auto mb-3" />
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={SHOWCASE_STEPS[activeStep].id}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.25 }}
+                    className="space-y-2.5"
+                  >
+                    <span className="inline-block text-[9px] font-mono font-bold px-2 py-0.5 rounded bg-[#FACC15] text-zinc-950">
+                      {SHOWCASE_STEPS[activeStep].mobileBadge}
+                    </span>
+                    <p className="text-xs font-semibold text-zinc-100 leading-snug">
+                      {SHOWCASE_STEPS[activeStep].mobileTitle}
+                    </p>
+                    <div className="h-1.5 w-full rounded-full bg-zinc-900 overflow-hidden">
+                      <motion.div
+                        key={`bar-${activeStep}`}
+                        initial={{ width: '0%' }}
+                        animate={{ width: '100%' }}
+                        transition={{ duration: isPaused ? 0 : 3.8, ease: 'linear' }}
+                        className="h-full bg-[#FACC15]"
+                      />
+                    </div>
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+            </div>
+
+            {/* 右側：Are.na 風縦ライン＋ステップ一覧 */}
+            <div className="lg:col-span-4 border-l border-zinc-800 pl-6 space-y-6">
+              {SHOWCASE_STEPS.map((step, index) => {
+                const isActive = index === activeStep;
+                return (
+                  <button
+                    key={step.id}
+                    type="button"
+                    onClick={() => {
+                      triggerPageFlipHaptic();
+                      setActiveStep(index);
+                    }}
+                    className="block text-left w-full relative group cursor-pointer"
+                  >
+                    {/* 左側の縦ライン上のインジケータードット */}
+                    <span
+                      className={`absolute -left-[28.5px] top-1.5 w-2 h-2 rounded-full transition-all ${
+                        isActive
+                          ? 'bg-[#FACC15] scale-125 shadow-[0_0_10px_rgba(250,204,21,0.8)]'
+                          : 'bg-zinc-700 group-hover:bg-zinc-500'
+                      }`}
+                    />
+                    <div className="space-y-1.5">
+                      <p
+                        className={`text-sm font-semibold transition-colors ${
+                          isActive ? 'text-zinc-100' : 'text-zinc-500 group-hover:text-zinc-300'
+                        }`}
+                      >
+                        {step.title}
+                      </p>
+                      {isActive && (
+                        <motion.p
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: 'auto' }}
+                          className="text-xs text-zinc-400 leading-relaxed font-normal"
+                        >
+                          {step.desc}
+                        </motion.p>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* ビジュアル・ショーケース（4つのメディア仕様） */}
         <section className="py-16 md:py-24 border-b border-zinc-900 space-y-10">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="space-y-2">
@@ -170,7 +419,6 @@ export default function AboutPage() {
             </p>
           </div>
 
-          {/* 4つのメディア・体験カード（実際の白マット誌面を再現） */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {/* 1. VISUAL / PHOTOGRAPHY */}
             <div className="rounded-xl border border-zinc-800/90 bg-[#0d0d10] p-4 flex flex-col justify-between space-y-4 shadow-2xl">
@@ -307,39 +555,6 @@ export default function AboutPage() {
                 ?key=...
               </div>
             </div>
-          </div>
-        </section>
-
-        {/* 仕組み（HOW IT WORKS） */}
-        <section className="py-16 md:py-20 border-b border-zinc-900 space-y-10">
-          <div className="space-y-2">
-            <p className="text-[11px] font-mono tracking-[0.22em] text-zinc-500 uppercase">
-              HOW IT WORKS
-            </p>
-            <h2
-              style={{ fontFamily: 'var(--font-unbounded), sans-serif' }}
-              className="text-lg sm:text-xl font-bold tracking-wide text-zinc-100 uppercase"
-            >
-              MECHANICS
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {MECHANICS.map((item) => (
-              <div
-                key={item.step}
-                className="rounded-xl border border-zinc-900 bg-[#0b0b0e] p-6 space-y-3"
-              >
-                <div className="flex items-center justify-between font-mono text-[11px]">
-                  <span className="text-[#FACC15] font-bold">{item.step}</span>
-                  <span className="text-zinc-500 tracking-widest">{item.label}</span>
-                </div>
-                <h3 className="text-base font-semibold text-zinc-100">{item.title}</h3>
-                <p className="text-xs text-zinc-400 leading-[1.85] font-normal">
-                  {item.desc}
-                </p>
-              </div>
-            ))}
           </div>
         </section>
 
