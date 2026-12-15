@@ -26,10 +26,14 @@ import {
   MapPin,
   Bell,
   BellRing,
+  AlertCircle,
 } from 'lucide-react';
 import Link from 'next/link';
 
 type MediaType = 'image' | 'video' | 'audio' | 'model_3d';
+
+const MAX_FILE_SIZE_MB = 50;
+const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
 
 export default function SubmitPage() {
   const router = useRouter();
@@ -46,10 +50,12 @@ export default function SubmitPage() {
   const [file, setFile] = useState<File | null>(null);
   const [mediaType, setMediaType] = useState<MediaType>('image');
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [sizeError, setSizeError] = useState<string | null>(null);
 
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [coverPreviewUrl, setCoverPreviewUrl] = useState<string | null>(null);
   const [isCoverDragging, setIsCoverDragging] = useState(false);
+  const [coverSizeError, setCoverSizeError] = useState<string | null>(null);
 
   const [isDragging, setIsDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -136,6 +142,21 @@ export default function SubmitPage() {
   };
 
   const handleFileProcess = async (selectedFile: File) => {
+    setSizeError(null);
+
+    if (selectedFile.size > MAX_FILE_SIZE_BYTES) {
+      const actualMb = (selectedFile.size / (1024 * 1024)).toFixed(1);
+      setFile(null);
+      setPreviewUrl(null);
+      setCoverFile(null);
+      setCoverPreviewUrl(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      setSizeError(
+        `ファイルサイズ（${actualMb}MB）が上限の ${MAX_FILE_SIZE_MB}MB を超えています。サイズを収めるか、圧縮してから再度選択してください。`
+      );
+      return;
+    }
+
     triggerPageFlipHaptic();
     const type = await detectMediaType(selectedFile);
     setMediaType(type);
@@ -144,6 +165,7 @@ export default function SubmitPage() {
     if (type !== 'audio') {
       setCoverFile(null);
       setCoverPreviewUrl(null);
+      setCoverSizeError(null);
     }
 
     if (type === 'image' || type === 'video' || type === 'audio') {
@@ -155,13 +177,27 @@ export default function SubmitPage() {
   };
 
   const handleCoverProcess = (selectedCover: File) => {
+    setCoverSizeError(null);
+
     const isImage =
       selectedCover.type.startsWith('image/') ||
       /\.(jpg|jpeg|png|webp|gif|avif)$/i.test(selectedCover.name);
     if (!isImage) {
-      alert('カバーアートには画像ファイル（PNG, JPG, WebPなど）を選択してください');
+      setCoverSizeError('カバーアートには画像ファイル（PNG, JPG, WebPなど）を選択してください。');
       return;
     }
+
+    if (selectedCover.size > MAX_FILE_SIZE_BYTES) {
+      const actualMb = (selectedCover.size / (1024 * 1024)).toFixed(1);
+      setCoverFile(null);
+      setCoverPreviewUrl(null);
+      if (coverInputRef.current) coverInputRef.current.value = '';
+      setCoverSizeError(
+        `カバー画像サイズ（${actualMb}MB）が上限の ${MAX_FILE_SIZE_MB}MB を超えています。圧縮してから再度選択してください。`
+      );
+      return;
+    }
+
     triggerPageFlipHaptic();
     setCoverFile(selectedCover);
     setCoverPreviewUrl(URL.createObjectURL(selectedCover));
@@ -209,8 +245,10 @@ export default function SubmitPage() {
     triggerPageFlipHaptic();
     setFile(null);
     setPreviewUrl(null);
+    setSizeError(null);
     setCoverFile(null);
     setCoverPreviewUrl(null);
+    setCoverSizeError(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
     if (coverInputRef.current) coverInputRef.current.value = '';
   };
@@ -219,12 +257,20 @@ export default function SubmitPage() {
     triggerPageFlipHaptic();
     setCoverFile(null);
     setCoverPreviewUrl(null);
+    setCoverSizeError(null);
     if (coverInputRef.current) coverInputRef.current.value = '';
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!file || !title.trim()) return;
+
+    if (file.size > MAX_FILE_SIZE_BYTES) {
+      setSizeError(
+        `ファイルサイズが上限の ${MAX_FILE_SIZE_MB}MB を超えています。サイズを収めるか、圧縮してから再度選択してください。`
+      );
+      return;
+    }
 
     triggerStarHaptic();
     setUploading(true);
@@ -319,7 +365,14 @@ export default function SubmitPage() {
       }
     } catch (err: any) {
       console.error('Submission failed:', err);
-      alert('寄稿の送信に失敗しました: ' + (err.message || '通信環境をご確認ください'));
+      const msg = String(err?.message || '');
+      if (msg.toLowerCase().includes('maximum allowed size') || msg.includes('413')) {
+        setSizeError(
+          `ファイルサイズが上限（${MAX_FILE_SIZE_MB}MB）を超えています。サイズを収めるか、圧縮してから再度お試しください。`
+        );
+      } else {
+        alert('寄稿の送信に失敗しました: ' + (msg || '通信環境をご確認ください'));
+      }
       setUploading(false);
     }
   };
@@ -448,7 +501,7 @@ export default function SubmitPage() {
                 MEDIA <span className="text-[#FACC15]">*</span>
               </label>
               <span className="text-[10px] font-mono text-zinc-600 tracking-wider">
-                IMAGE · VIDEO · AUDIO · 3D (.GLB)
+                MAX {MAX_FILE_SIZE_MB}MB · IMAGE · VIDEO · AUDIO · 3D
               </span>
             </div>
 
@@ -463,7 +516,9 @@ export default function SubmitPage() {
                 }
               }}
               className={`group relative border-2 border-dashed rounded-xl p-6 transition-all duration-150 text-center flex flex-col items-center justify-center min-h-[200px] select-none ${
-                isDragging
+                sizeError
+                  ? 'border-rose-500/70 bg-rose-950/15'
+                  : isDragging
                   ? 'border-[#FACC15] bg-[#FACC15]/10'
                   : file
                   ? 'border-zinc-700 bg-[#0d0d10]'
@@ -545,12 +600,19 @@ export default function SubmitPage() {
                       DROP FILE OR TAP TO SELECT
                     </p>
                     <p className="text-[10px] text-zinc-500">
-                      PNG, JPG, MP4, MP3, M4A, WAV, WEBM, GLB
+                      PNG, JPG, MP4, MP3, M4A, WAV, WEBM, GLB (MAX {MAX_FILE_SIZE_MB}MB)
                     </p>
                   </div>
                 </div>
               )}
             </div>
+
+            {sizeError && (
+              <div className="rounded-xl border border-rose-500/50 bg-rose-950/35 px-4 py-3 text-xs text-rose-200 leading-relaxed flex items-start gap-2.5">
+                <AlertCircle size={15} className="text-rose-400 shrink-0 mt-0.5" />
+                <span>{sizeError}</span>
+              </div>
+            )}
           </div>
 
           {/* オーディオ用カバーアート */}
@@ -636,6 +698,12 @@ export default function SubmitPage() {
                       <ImageIcon size={14} />
                       <span>ADD JACKET IMAGE</span>
                     </button>
+                  )}
+
+                  {coverSizeError && (
+                    <p className="text-[11px] text-rose-300 leading-relaxed">
+                      {coverSizeError}
+                    </p>
                   )}
                 </div>
               </motion.div>
@@ -732,8 +800,8 @@ export default function SubmitPage() {
 
           <motion.button
             type="submit"
-            whileTap={file && title.trim() && currentZine && !uploading ? { scale: 0.96 } : undefined}
-            disabled={!file || !title.trim() || !currentZine || uploading}
+            whileTap={file && title.trim() && currentZine && !uploading && !sizeError ? { scale: 0.96 } : undefined}
+            disabled={!file || !title.trim() || !currentZine || uploading || Boolean(sizeError)}
             className="w-full py-3.5 rounded-lg bg-zinc-100 text-zinc-950 font-mono font-bold text-xs tracking-[0.2em] uppercase hover:bg-[#FACC15] hover:shadow-[0_0_20px_rgba(250,204,21,0.45)] active:bg-[#FACC15] active:shadow-[0_0_24px_rgba(250,204,21,0.55)] disabled:opacity-30 disabled:pointer-events-none transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer shadow-md select-none"
           >
             {uploading ? (

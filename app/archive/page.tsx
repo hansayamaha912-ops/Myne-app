@@ -25,12 +25,28 @@ import {
   Sparkles,
   BookOpen,
   KeyRound,
+  Link2,
   Copy,
   Check,
   RotateCcw,
 } from 'lucide-react';
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+
+function extractClientKey(rawInput: string): string {
+  const trimmed = rawInput.trim();
+  if (!trimmed) return '';
+  try {
+    if (trimmed.includes('key=')) {
+      const urlObj = new URL(trimmed.startsWith('http') ? trimmed : `https://example.com/${trimmed.replace(/^\/+/, '')}`);
+      const paramKey = urlObj.searchParams.get('key');
+      if (paramKey) return paramKey.trim();
+    }
+  } catch {
+    // ignore URL parse error and fall back to raw string
+  }
+  return trimmed;
+}
 
 function ArchiveContent() {
   const router = useRouter();
@@ -53,11 +69,11 @@ function ArchiveContent() {
   const [busyPostId, setBusyPostId] = useState<string | null>(null);
   const [notifStatus, setNotifStatus] = useState<'granted' | 'denied' | 'prompt' | 'unsupported'>('unsupported');
 
-  // ARCHIVE KEY（引き継ぎコード）用ステート
-  const [copiedKey, setCopiedKey] = useState(false);
+  // 端末間同期（SYNC LINK / ARCHIVE KEY）用ステート
+  const [copiedMode, setCopiedMode] = useState<'link' | 'key' | null>(null);
   const [restoreInput, setRestoreInput] = useState('');
   const [restoring, setRestoring] = useState(false);
-  const [restoreFeedback, setRestoreFeedback] = useState<'success' | 'invalid' | null>(null);
+  const [syncNotice, setSyncNotice] = useState<'synced' | 'invalid' | null>(null);
 
   const fetchArchiveData = useCallback(
     async (targetClientId: string) => {
@@ -150,16 +166,24 @@ function ArchiveContent() {
   );
 
   useEffect(() => {
+    const incomingKey = searchParams.get('key')?.trim();
     let cid = localStorage.getItem('zine_client_id');
-    if (!cid) {
+
+    // URLに ?key= が付いていれば自動でそのアカウントに同期（iPhone ⇄ iPad 共有）
+    if (incomingKey && incomingKey.length >= 8) {
+      cid = incomingKey;
+      localStorage.setItem('zine_client_id', cid);
+      setSyncNotice('synced');
+      router.replace('/archive');
+    } else if (!cid) {
       cid = 'client_' + Math.random().toString(36).substring(2) + Date.now().toString(36);
       localStorage.setItem('zine_client_id', cid);
     }
-    setClientId(cid);
 
+    setClientId(cid);
     getDigestNotificationStatus().then(setNotifStatus);
     fetchArchiveData(cid);
-  }, [fetchArchiveData]);
+  }, [fetchArchiveData, searchParams, router]);
 
   const maturedPosts = myPosts.filter(
     (p) => Date.now() - new Date(p.created_at).getTime() >= SEVEN_DAYS_MS
@@ -275,13 +299,26 @@ function ArchiveContent() {
     }
   };
 
-  const handleCopyArchiveKey = async () => {
+  const handleCopySyncLink = async () => {
+    if (!clientId) return;
+    triggerPageFlipHaptic();
+    const syncUrl = `${window.location.origin}/archive?key=${encodeURIComponent(clientId)}`;
+    try {
+      await navigator.clipboard.writeText(syncUrl);
+      setCopiedMode('link');
+      setTimeout(() => setCopiedMode(null), 2200);
+    } catch {
+      alert(syncUrl);
+    }
+  };
+
+  const handleCopyRawKey = async () => {
     if (!clientId) return;
     triggerPageFlipHaptic();
     try {
       await navigator.clipboard.writeText(clientId);
-      setCopiedKey(true);
-      setTimeout(() => setCopiedKey(false), 2200);
+      setCopiedMode('key');
+      setTimeout(() => setCopiedMode(null), 2200);
     } catch {
       alert(clientId);
     }
@@ -289,27 +326,27 @@ function ArchiveContent() {
 
   const handleRestoreArchiveKey = async (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmed = restoreInput.trim();
-    if (!trimmed || trimmed.length < 8 || trimmed === clientId || restoring) {
-      setRestoreFeedback('invalid');
-      setTimeout(() => setRestoreFeedback(null), 2500);
+    const extracted = extractClientKey(restoreInput);
+    if (!extracted || extracted.length < 8 || extracted === clientId || restoring) {
+      setSyncNotice('invalid');
+      setTimeout(() => setSyncNotice(null), 2500);
       return;
     }
 
     triggerPageFlipHaptic();
     setRestoring(true);
-    setRestoreFeedback(null);
+    setSyncNotice(null);
 
-    localStorage.setItem('zine_client_id', trimmed);
-    setClientId(trimmed);
+    localStorage.setItem('zine_client_id', extracted);
+    setClientId(extracted);
     setDigestRevealed(false);
-    await fetchArchiveData(trimmed);
+    await fetchArchiveData(extracted);
 
     triggerSuccessHaptic();
     setRestoring(false);
     setRestoreInput('');
-    setRestoreFeedback('success');
-    setTimeout(() => setRestoreFeedback(null), 3000);
+    setSyncNotice('synced');
+    setTimeout(() => setSyncNotice(null), 3500);
   };
 
   return (
@@ -338,6 +375,20 @@ function ArchiveContent() {
             <Plus size={17} strokeWidth={2.4} />
           </Link>
         </header>
+
+        {/* 同期完了バナー（URL ?key= 経由や手動復元直後に表示） */}
+        {syncNotice === 'synced' && (
+          <div className="mt-6 rounded-xl border border-[#FACC15]/50 bg-[#FACC15]/10 px-4 py-3 text-xs font-mono text-[#FACC15] flex items-center justify-between">
+            <span>✓ DEVICE SYNCED — 同一アカウントのアーカイブを読み込みました</span>
+            <button
+              type="button"
+              onClick={() => setSyncNotice(null)}
+              className="text-[10px] underline underline-offset-4 cursor-pointer"
+            >
+              CLOSE
+            </button>
+          </div>
+        )}
 
         {/* 7 DAYS STARRED DIGEST */}
         <section ref={digestSectionRef} className="mt-8">
@@ -658,53 +709,64 @@ function ArchiveContent() {
           )}
         </section>
 
-        {/* ARCHIVE KEY（アカウント不要の端末間引き継ぎパネル） */}
+        {/* DEVICE SYNC / ARCHIVE KEY（iPhone ⇄ iPad ⇄ PC 端末間共有パネル） */}
         <section className="mt-12 pt-8 border-t border-zinc-900">
           <div className="rounded-2xl border border-zinc-900 bg-[#0b0b0f] p-5 space-y-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="space-y-1">
-                <p className="text-[10px] font-mono tracking-[0.2em] text-zinc-400 uppercase flex items-center gap-1.5">
-                  <KeyRound size={12} className="text-[#FACC15]" />
-                  <span>ARCHIVE KEY</span>
-                </p>
-                <p className="text-xs text-zinc-500 font-normal leading-relaxed">
-                  アカウント登録なしで Web と iOS アプリ間・機種変更時に寄稿履歴と STARRED を引き継ぐための識別キーです。
-                </p>
-              </div>
+            <div className="space-y-1">
+              <p className="text-[10px] font-mono tracking-[0.2em] text-zinc-400 uppercase flex items-center gap-1.5">
+                <KeyRound size={12} className="text-[#FACC15]" />
+                <span>DEVICE SYNC & ARCHIVE KEY</span>
+              </p>
+              <p className="text-xs text-zinc-500 font-normal leading-relaxed">
+                アカウント登録なしで iPhone・iPad・PC 間のデータを統一できます。SYNC LINK を別端末で開くか、キーを貼り付けて同期してください。
+              </p>
             </div>
 
-            {/* 現在のキー表示＆コピー */}
-            <div className="flex items-center gap-2">
+            {/* 現在のキー表示 ＆ ワンタップリンク/キーコピー */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
               <div className="flex-1 bg-zinc-950 border border-zinc-800/90 rounded-lg px-3.5 py-2.5 text-[11px] font-mono text-zinc-300 truncate select-all">
                 {clientId || 'LOADING...'}
               </div>
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.94 }}
-                onClick={handleCopyArchiveKey}
-                className="shrink-0 px-3.5 py-2.5 rounded-lg bg-zinc-900 border border-zinc-700 text-[11px] font-mono tracking-wider uppercase text-zinc-200 hover:bg-[#FACC15] hover:text-zinc-950 hover:border-[#FACC15] active:bg-[#FACC15] active:text-zinc-950 transition-all duration-150 flex items-center gap-1.5 cursor-pointer select-none"
-              >
-                {copiedKey ? (
-                  <>
-                    <Check size={13} />
-                    <span>COPIED</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy size={13} />
-                    <span>COPY KEY</span>
-                  </>
-                )}
-              </motion.button>
+              <div className="flex items-center gap-2 shrink-0">
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.94 }}
+                  onClick={handleCopySyncLink}
+                  className="flex-1 sm:flex-initial px-3.5 py-2.5 rounded-lg bg-zinc-900 border border-zinc-700 text-[11px] font-mono tracking-wider uppercase text-zinc-200 hover:bg-[#FACC15] hover:text-zinc-950 hover:border-[#FACC15] active:bg-[#FACC15] active:text-zinc-950 transition-all duration-150 flex items-center justify-center gap-1.5 cursor-pointer select-none"
+                >
+                  {copiedMode === 'link' ? (
+                    <>
+                      <Check size={13} />
+                      <span>LINK COPIED</span>
+                    </>
+                  ) : (
+                    <>
+                      <Link2 size={13} />
+                      <span>SYNC LINK</span>
+                    </>
+                  )}
+                </motion.button>
+
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.94 }}
+                  onClick={handleCopyRawKey}
+                  title="Copy Raw Key"
+                  className="px-3 py-2.5 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] font-mono tracking-wider uppercase text-zinc-400 hover:border-[#FACC15] hover:text-[#FACC15] active:scale-95 transition-all duration-150 flex items-center justify-center gap-1.5 cursor-pointer select-none"
+                >
+                  {copiedMode === 'key' ? <Check size={13} /> : <Copy size={13} />}
+                  <span>KEY</span>
+                </motion.button>
+              </div>
             </div>
 
-            {/* 別端末からの復元フォーム */}
+            {/* 別端末からの復元フォーム（URLでもキー文字列でもOK） */}
             <form onSubmit={handleRestoreArchiveKey} className="flex items-center gap-2 pt-1">
               <input
                 type="text"
                 value={restoreInput}
                 onChange={(e) => setRestoreInput(e.target.value)}
-                placeholder="別端末の ARCHIVE KEY を貼り付けて復元"
+                placeholder="別端末の SYNC LINK または KEY を貼り付けて統合"
                 className="flex-1 bg-zinc-950 border border-zinc-800/90 rounded-lg px-3.5 py-2.5 text-xs font-mono text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-[#FACC15] transition-colors"
               />
               <motion.button
@@ -718,20 +780,15 @@ function ArchiveContent() {
                 ) : (
                   <>
                     <RotateCcw size={12} />
-                    <span>RESTORE</span>
+                    <span>SYNC</span>
                   </>
                 )}
               </motion.button>
             </form>
 
-            {restoreFeedback === 'success' && (
-              <p className="text-[11px] font-mono text-[#FACC15] tracking-wider">
-                ✓ ARCHIVE RESTORED
-              </p>
-            )}
-            {restoreFeedback === 'invalid' && (
+            {syncNotice === 'invalid' && (
               <p className="text-[11px] font-mono text-rose-400 tracking-wider">
-                無効なキー、または現在と同じキーです
+                無効なリンク・キー、または現在と同じアカウントです
               </p>
             )}
           </div>
