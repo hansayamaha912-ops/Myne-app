@@ -27,10 +27,11 @@ import {
   Bell,
   BellRing,
   AlertCircle,
+  FileText,
 } from 'lucide-react';
 import Link from 'next/link';
 
-type MediaType = 'image' | 'video' | 'audio' | 'model_3d';
+type MediaType = 'image' | 'video' | 'audio' | 'model_3d' | 'text';
 
 const MAX_FILE_SIZE_MB = 50;
 const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
@@ -47,6 +48,7 @@ export default function SubmitPage() {
   const [location, setLocation] = useState('');
   const [caption, setCaption] = useState('');
 
+  const [entryMode, setEntryMode] = useState<'file' | 'text'>('file');
   const [file, setFile] = useState<File | null>(null);
   const [mediaType, setMediaType] = useState<MediaType>('image');
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -263,9 +265,11 @@ export default function SubmitPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!file || !title.trim()) return;
+    if (!title.trim()) return;
+    if (entryMode === 'file' && !file) return;
+    if (entryMode === 'text' && !caption.trim()) return;
 
-    if (file.size > MAX_FILE_SIZE_BYTES) {
+    if (entryMode === 'file' && file && file.size > MAX_FILE_SIZE_BYTES) {
       setSizeError(
         `ファイルサイズが上限の ${MAX_FILE_SIZE_MB}MB を超えています。サイズを収めるか、圧縮してから再度選択してください。`
       );
@@ -274,54 +278,59 @@ export default function SubmitPage() {
 
     triggerStarHaptic();
     setUploading(true);
-    setUploadProgress(10);
+    setUploadProgress(15);
 
     try {
       const targetZine = await ensureCurrentWeeklyZine(supabase);
       if (!targetZine) throw new Error('収録先の号を取得できませんでした');
 
-      const fileExt = file.name.split('.').pop() || 'bin';
-      const cleanFileName = `${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${fileExt}`;
-      const filePath = `contributions/${cleanFileName}`;
-
-      setUploadProgress(35);
-
-      const { error: uploadError } = await supabase.storage
-        .from('zine-media')
-        .upload(filePath, file, {
-          cacheControl: '3600',
-          upsert: false,
-        });
-
-      if (uploadError) throw uploadError;
-
-      const { data: publicUrlData } = supabase.storage
-        .from('zine-media')
-        .getPublicUrl(filePath);
-
-      const mediaUrl = publicUrlData.publicUrl;
+      let mediaUrl: string | null = null;
       let coverUrl: string | null = null;
+      const resolvedMediaType: MediaType = entryMode === 'text' ? 'text' : mediaType;
 
-      if (mediaType === 'audio' && coverFile) {
-        setUploadProgress(60);
-        const coverExt = coverFile.name.split('.').pop() || 'jpg';
-        const cleanCoverName = `cover_${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${coverExt}`;
-        const coverPath = `contributions/${cleanCoverName}`;
+      if (entryMode === 'file' && file) {
+        const fileExt = file.name.split('.').pop() || 'bin';
+        const cleanFileName = `${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${fileExt}`;
+        const filePath = `contributions/${cleanFileName}`;
 
-        const { error: coverUploadError } = await supabase.storage
+        setUploadProgress(35);
+
+        const { error: uploadError } = await supabase.storage
           .from('zine-media')
-          .upload(coverPath, coverFile, {
+          .upload(filePath, file, {
             cacheControl: '3600',
             upsert: false,
           });
 
-        if (coverUploadError) throw coverUploadError;
+        if (uploadError) throw uploadError;
 
-        const { data: coverUrlData } = supabase.storage
+        const { data: publicUrlData } = supabase.storage
           .from('zine-media')
-          .getPublicUrl(coverPath);
+          .getPublicUrl(filePath);
 
-        coverUrl = coverUrlData.publicUrl;
+        mediaUrl = publicUrlData.publicUrl;
+
+        if (mediaType === 'audio' && coverFile) {
+          setUploadProgress(60);
+          const coverExt = coverFile.name.split('.').pop() || 'jpg';
+          const cleanCoverName = `cover_${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${coverExt}`;
+          const coverPath = `contributions/${cleanCoverName}`;
+
+          const { error: coverUploadError } = await supabase.storage
+            .from('zine-media')
+            .upload(coverPath, coverFile, {
+              cacheControl: '3600',
+              upsert: false,
+            });
+
+          if (coverUploadError) throw coverUploadError;
+
+          const { data: coverUrlData } = supabase.storage
+            .from('zine-media')
+            .getPublicUrl(coverPath);
+
+          coverUrl = coverUrlData.publicUrl;
+        }
       }
 
       setUploadProgress(80);
@@ -334,7 +343,7 @@ export default function SubmitPage() {
           author_name: authorName.trim() || 'ANONYMOUS',
           location: location.trim() ? location.trim().toUpperCase() : null,
           caption: caption.trim() || null,
-          media_type: mediaType,
+          media_type: resolvedMediaType,
           media_url: mediaUrl,
           cover_url: coverUrl,
           client_id: clientId,
@@ -376,6 +385,12 @@ export default function SubmitPage() {
       setUploading(false);
     }
   };
+
+  const isSubmitReady =
+    Boolean(title.trim()) &&
+    Boolean(currentZine) &&
+    !uploading &&
+    (entryMode === 'text' ? Boolean(caption.trim()) : Boolean(file) && !sizeError);
 
   return (
     <main className="min-h-screen bg-[#060608] text-zinc-100 flex flex-col justify-between px-6 md:px-12 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] md:py-12 relative selection:bg-zinc-800">
@@ -494,130 +509,181 @@ export default function SubmitPage() {
             </div>
           </div>
 
-          {/* 作品ファイル */}
+          {/* 形式切り替え：FILE / TEXT */}
           <div className="space-y-2">
-            <div className="flex justify-between items-center">
+            <div className="flex items-center justify-between">
               <label className="text-[11px] font-mono text-zinc-400 uppercase tracking-[0.18em]">
-                MEDIA <span className="text-[#FACC15]">*</span>
+                FRAGMENT TYPE <span className="text-[#FACC15]">*</span>
               </label>
-              <span className="text-[10px] font-mono text-zinc-600 tracking-wider">
-                MAX {MAX_FILE_SIZE_MB}MB · IMAGE · VIDEO · AUDIO · 3D
-              </span>
+
+              <div className="inline-flex rounded-lg bg-zinc-950 border border-zinc-800 p-0.5 font-mono text-[10px]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerPageFlipHaptic();
+                    setEntryMode('file');
+                    setSizeError(null);
+                  }}
+                  className={`px-3 py-1 rounded-md tracking-wider uppercase transition-all cursor-pointer select-none ${
+                    entryMode === 'file'
+                      ? 'bg-[#FACC15] text-zinc-950 font-bold'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  FILE
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerPageFlipHaptic();
+                    setEntryMode('text');
+                    setSizeError(null);
+                  }}
+                  className={`px-3 py-1 rounded-md tracking-wider uppercase transition-all cursor-pointer select-none flex items-center gap-1 ${
+                    entryMode === 'text'
+                      ? 'bg-[#FACC15] text-zinc-950 font-bold'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  <FileText size={10} />
+                  <span>TEXT</span>
+                </button>
+              </div>
             </div>
 
-            <div
-              onDragOver={handleDragOver}
-              onDragLeave={handleDragLeave}
-              onDrop={handleDrop}
-              onClick={() => {
-                if (!file) {
-                  triggerPageFlipHaptic();
-                  fileInputRef.current?.click();
-                }
-              }}
-              className={`group relative border-2 border-dashed rounded-xl p-6 transition-all duration-150 text-center flex flex-col items-center justify-center min-h-[200px] select-none ${
-                sizeError
-                  ? 'border-rose-500/70 bg-rose-950/15'
-                  : isDragging
-                  ? 'border-[#FACC15] bg-[#FACC15]/10'
-                  : file
-                  ? 'border-zinc-700 bg-[#0d0d10]'
-                  : 'border-zinc-800 bg-[#0c0c0f] hover:border-[#FACC15] hover:bg-[#FACC15]/5 active:border-[#FACC15] active:bg-[#FACC15]/10 active:scale-[0.985] cursor-pointer'
-              }`}
-            >
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*,video/mp4,video/webm,audio/mp3,audio/wav,audio/m4a,audio/mpeg,audio/x-m4a,audio/webm,.webm,.ogg,.glb,.gltf"
-                onChange={handleFileChange}
-                className="hidden"
-              />
+            {entryMode === 'file' ? (
+              <>
+                <div
+                  onDragOver={handleDragOver}
+                  onDragLeave={handleDragLeave}
+                  onDrop={handleDrop}
+                  onClick={() => {
+                    if (!file) {
+                      triggerPageFlipHaptic();
+                      fileInputRef.current?.click();
+                    }
+                  }}
+                  className={`group relative border-2 border-dashed rounded-xl p-6 transition-all duration-150 text-center flex flex-col items-center justify-center min-h-[200px] select-none ${
+                    sizeError
+                      ? 'border-rose-500/70 bg-rose-950/15'
+                      : isDragging
+                      ? 'border-[#FACC15] bg-[#FACC15]/10'
+                      : file
+                      ? 'border-zinc-700 bg-[#0d0d10]'
+                      : 'border-zinc-800 bg-[#0c0c0f] hover:border-[#FACC15] hover:bg-[#FACC15]/5 active:border-[#FACC15] active:bg-[#FACC15]/10 active:scale-[0.985] cursor-pointer'
+                  }`}
+                >
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*,video/mp4,video/webm,audio/mp3,audio/wav,audio/m4a,audio/mpeg,audio/x-m4a,audio/webm,.webm,.ogg,.glb,.gltf"
+                    onChange={handleFileChange}
+                    className="hidden"
+                  />
 
-              {file ? (
-                <div className="w-full flex flex-col items-center space-y-4">
-                  <div className="relative max-h-52 max-w-full rounded-lg overflow-hidden border border-zinc-800 bg-black/60 flex items-center justify-center p-2">
-                    {mediaType === 'image' && previewUrl && (
-                      <img
-                        src={previewUrl}
-                        alt="Preview"
-                        className="max-h-44 object-contain rounded"
-                      />
-                    )}
+                  {file ? (
+                    <div className="w-full flex flex-col items-center space-y-4">
+                      <div className="relative max-h-52 max-w-full rounded-lg overflow-hidden border border-zinc-800 bg-black/60 flex items-center justify-center p-2">
+                        {mediaType === 'image' && previewUrl && (
+                          <img
+                            src={previewUrl}
+                            alt="Preview"
+                            className="max-h-44 object-contain rounded"
+                          />
+                        )}
 
-                    {mediaType === 'video' && previewUrl && (
-                      <video
-                        src={previewUrl}
-                        controls
-                        className="max-h-44 rounded"
-                      />
-                    )}
+                        {mediaType === 'video' && previewUrl && (
+                          <video
+                            src={previewUrl}
+                            controls
+                            className="max-h-44 rounded"
+                          />
+                        )}
 
-                    {mediaType === 'audio' && previewUrl && (
-                      <div className="py-5 px-4 w-64 text-center space-y-2">
-                        <Music className="w-7 h-7 mx-auto text-[#FACC15] animate-pulse" />
-                        <audio src={previewUrl} controls className="w-full h-8" />
+                        {mediaType === 'audio' && previewUrl && (
+                          <div className="py-5 px-4 w-64 text-center space-y-2">
+                            <Music className="w-7 h-7 mx-auto text-[#FACC15] animate-pulse" />
+                            <audio src={previewUrl} controls className="w-full h-8" />
+                          </div>
+                        )}
+
+                        {mediaType === 'model_3d' && (
+                          <div className="py-8 px-6 text-center space-y-2">
+                            <Box className="w-10 h-10 mx-auto text-cyan-400" />
+                            <span className="text-xs font-mono text-zinc-300 block">
+                              3D MODEL (.GLB / .GLTF)
+                            </span>
+                          </div>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            clearFile();
+                          }}
+                          className="absolute top-2 right-2 p-1.5 rounded-full bg-black/80 hover:bg-[#FACC15] hover:text-zinc-950 active:bg-[#FACC15] active:text-zinc-950 active:scale-90 text-zinc-400 transition-all duration-150 cursor-pointer"
+                        >
+                          <X size={14} />
+                        </button>
                       </div>
-                    )}
 
-                    {mediaType === 'model_3d' && (
-                      <div className="py-8 px-6 text-center space-y-2">
-                        <Box className="w-10 h-10 mx-auto text-cyan-400" />
-                        <span className="text-xs font-mono text-zinc-300 block">
-                          3D MODEL (.GLB / .GLTF)
+                      <div className="flex items-center gap-2 text-xs font-mono text-zinc-400">
+                        <span className="px-2 py-0.5 rounded bg-zinc-800 text-[10px] uppercase font-semibold text-zinc-300">
+                          {mediaType}
+                        </span>
+                        <span className="truncate max-w-[260px]">{file.name}</span>
+                        <span className="text-zinc-600">
+                          ({(file.size / 1024 / 1024).toFixed(2)} MB)
                         </span>
                       </div>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        clearFile();
-                      }}
-                      className="absolute top-2 right-2 p-1.5 rounded-full bg-black/80 hover:bg-[#FACC15] hover:text-zinc-950 active:bg-[#FACC15] active:text-zinc-950 active:scale-90 text-zinc-400 transition-all duration-150 cursor-pointer"
-                    >
-                      <X size={14} />
-                    </button>
-                  </div>
-
-                  <div className="flex items-center gap-2 text-xs font-mono text-zinc-400">
-                    <span className="px-2 py-0.5 rounded bg-zinc-800 text-[10px] uppercase font-semibold text-zinc-300">
-                      {mediaType}
-                    </span>
-                    <span className="truncate max-w-[260px]">{file.name}</span>
-                    <span className="text-zinc-600">
-                      ({(file.size / 1024 / 1024).toFixed(2)} MB)
-                    </span>
-                  </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-3 pointer-events-none">
+                      <div className="w-12 h-12 rounded-full bg-zinc-900 border border-zinc-800 flex items-center justify-center mx-auto text-zinc-400 group-hover:bg-[#FACC15] group-hover:text-zinc-950 group-hover:border-[#FACC15] group-active:bg-[#FACC15] group-active:text-zinc-950 group-active:border-[#FACC15] transition-colors duration-150">
+                        <UploadCloud size={20} />
+                      </div>
+                      <div className="space-y-1 font-mono">
+                        <p className="text-xs tracking-wider text-zinc-300 group-hover:text-[#FACC15] group-active:text-[#FACC15] transition-colors duration-150 uppercase">
+                          DROP FILE OR TAP TO SELECT
+                        </p>
+                        <p className="text-[10px] text-zinc-500">
+                          PNG, JPG, MP4, MP3, M4A, WAV, WEBM, GLB (MAX {MAX_FILE_SIZE_MB}MB)
+                        </p>
+                      </div>
+                    </div>
+                  )}
                 </div>
-              ) : (
-                <div className="space-y-3 pointer-events-none">
-                  <div className="w-12 h-12 rounded-full bg-zinc-900 border border-zinc-800 flex items-center justify-center mx-auto text-zinc-400 group-hover:bg-[#FACC15] group-hover:text-zinc-950 group-hover:border-[#FACC15] group-active:bg-[#FACC15] group-active:text-zinc-950 group-active:border-[#FACC15] transition-colors duration-150">
-                    <UploadCloud size={20} />
-                  </div>
-                  <div className="space-y-1 font-mono">
-                    <p className="text-xs tracking-wider text-zinc-300 group-hover:text-[#FACC15] group-active:text-[#FACC15] transition-colors duration-150 uppercase">
-                      DROP FILE OR TAP TO SELECT
-                    </p>
-                    <p className="text-[10px] text-zinc-500">
-                      PNG, JPG, MP4, MP3, M4A, WAV, WEBM, GLB (MAX {MAX_FILE_SIZE_MB}MB)
-                    </p>
-                  </div>
-                </div>
-              )}
-            </div>
 
-            {sizeError && (
-              <div className="rounded-xl border border-rose-500/50 bg-rose-950/35 px-4 py-3 text-xs text-rose-200 leading-relaxed flex items-start gap-2.5">
-                <AlertCircle size={15} className="text-rose-400 shrink-0 mt-0.5" />
-                <span>{sizeError}</span>
+                {sizeError && (
+                  <div className="rounded-xl border border-rose-500/50 bg-rose-950/35 px-4 py-3 text-xs text-rose-200 leading-relaxed flex items-start gap-2.5">
+                    <AlertCircle size={15} className="text-rose-400 shrink-0 mt-0.5" />
+                    <span>{sizeError}</span>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="space-y-2">
+                <textarea
+                  value={caption}
+                  onChange={(e) => setCaption(e.target.value)}
+                  rows={8}
+                  maxLength={2000}
+                  required
+                  placeholder="詩、制作メモ、アイデアの断片、短いエッセイなど（白マットの1ページとして綴じられます）"
+                  className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-xl p-4 text-sm font-sans leading-relaxed placeholder:text-zinc-600 focus:outline-none focus:border-[#FACC15] transition-colors duration-150 resize-y"
+                />
+                <div className="flex justify-between text-[10px] font-mono text-zinc-600">
+                  <span>WHITE MAT TYPOGRAPHY PAGE</span>
+                  <span>{caption.length} / 2000</span>
+                </div>
               </div>
             )}
           </div>
 
           {/* オーディオ用カバーアート */}
           <AnimatePresence>
-            {file && mediaType === 'audio' && (
+            {entryMode === 'file' && file && mediaType === 'audio' && (
               <motion.div
                 initial={{ opacity: 0, height: 0, y: -8 }}
                 animate={{ opacity: 1, height: 'auto', y: 0 }}
@@ -719,7 +785,7 @@ export default function SubmitPage() {
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="例: PLOOT"
+              placeholder={entryMode === 'text' ? '例: NIGHT NOTE #04' : '例: PLOOT'}
               required
               className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-lg px-4 py-2.5 text-xs font-sans placeholder:text-zinc-600 focus:outline-none focus:border-[#FACC15] transition-colors duration-150"
             />
@@ -755,18 +821,21 @@ export default function SubmitPage() {
             </div>
           </div>
 
-          <div className="space-y-2">
-            <label className="text-[11px] font-mono text-zinc-400 uppercase tracking-[0.18em] block">
-              CAPTION
-            </label>
-            <textarea
-              value={caption}
-              onChange={(e) => setCaption(e.target.value)}
-              rows={3}
-              placeholder="着想、インスパイアなど（任意）"
-              className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-lg p-3 text-xs font-sans placeholder:text-zinc-600 focus:outline-none focus:border-[#FACC15] transition-colors duration-150 resize-none"
-            />
-          </div>
+          {/* CAPTION（FILEモード時のみ） */}
+          {entryMode === 'file' && (
+            <div className="space-y-2">
+              <label className="text-[11px] font-mono text-zinc-400 uppercase tracking-[0.18em] block">
+                CAPTION
+              </label>
+              <textarea
+                value={caption}
+                onChange={(e) => setCaption(e.target.value)}
+                rows={3}
+                placeholder="着想、インスパイアなど（任意）"
+                className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-lg p-3 text-xs font-sans placeholder:text-zinc-600 focus:outline-none focus:border-[#FACC15] transition-colors duration-150 resize-none"
+              />
+            </div>
+          )}
 
           {/* 7日後ダイジェスト通知のオプトインバー */}
           {notifStatus === 'prompt' && (
@@ -800,8 +869,8 @@ export default function SubmitPage() {
 
           <motion.button
             type="submit"
-            whileTap={file && title.trim() && currentZine && !uploading && !sizeError ? { scale: 0.96 } : undefined}
-            disabled={!file || !title.trim() || !currentZine || uploading || Boolean(sizeError)}
+            whileTap={isSubmitReady ? { scale: 0.96 } : undefined}
+            disabled={!isSubmitReady}
             className="w-full py-3.5 rounded-lg bg-zinc-100 text-zinc-950 font-mono font-bold text-xs tracking-[0.2em] uppercase hover:bg-[#FACC15] hover:shadow-[0_0_20px_rgba(250,204,21,0.45)] active:bg-[#FACC15] active:shadow-[0_0_24px_rgba(250,204,21,0.55)] disabled:opacity-30 disabled:pointer-events-none transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer shadow-md select-none"
           >
             {uploading ? (

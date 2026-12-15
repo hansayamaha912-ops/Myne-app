@@ -269,7 +269,36 @@ async function generateStoryCardBlob(post: any, zineTitle: string, pageNum: numb
     const cx = matX + matW / 2;
     const cy = matY + matH / 2;
 
-    if (post.media_type === 'audio') {
+    if (post.media_type === 'text') {
+      ctx.fillStyle = '#18181b';
+      ctx.font = '32px sans-serif';
+      ctx.textAlign = 'left';
+      const rawText = String(post.caption || '');
+      const lines: string[] = [];
+      let line = '';
+      for (const ch of rawText) {
+        if (ch === '\n') {
+          lines.push(line);
+          line = '';
+          continue;
+        }
+        const testLine = line + ch;
+        if (ctx.measureText(testLine).width > matW - 120) {
+          lines.push(line);
+          line = ch;
+        } else {
+          line = testLine;
+        }
+      }
+      if (line) lines.push(line);
+
+      const visibleLines = lines.slice(0, 12);
+      const lineHeight = 56;
+      const startY = matY + (matH - visibleLines.length * lineHeight) / 2 + 24;
+      visibleLines.forEach((l, idx) => {
+        ctx.fillText(l, matX + 60, startY + idx * lineHeight);
+      });
+    } else if (post.media_type === 'audio') {
       ctx.fillStyle = '#111115';
       ctx.beginPath();
       ctx.arc(cx, cy, 210, 0, Math.PI * 2);
@@ -309,7 +338,7 @@ async function generateStoryCardBlob(post: any, zineTitle: string, pageNum: numb
   const safeTitle = (post.title || '').slice(0, 24);
   ctx.fillText(safeTitle, matX, metaY + 52);
 
-  if (post.caption) {
+  if (post.caption && post.media_type !== 'text') {
     ctx.fillStyle = '#a1a1aa';
     ctx.font = '24px sans-serif';
     ctx.fillText(post.caption.slice(0, 32), matX, metaY + 98);
@@ -853,6 +882,26 @@ function ZineViewerContent() {
                     </div>
                   )}
 
+                  {currentPost.media_type === 'text' && (
+                    <div className="w-full h-full flex flex-col justify-center px-5 sm:px-8 py-4 overflow-y-auto rounded bg-[#ffffff] text-zinc-900">
+                      <div className="border-t border-zinc-200 pt-4 space-y-3">
+                        <span className="text-[9px] font-mono tracking-[0.22em] text-zinc-400 uppercase block">
+                          TEXT FRAGMENT
+                        </span>
+                        <div
+                          className={`whitespace-pre-wrap break-words font-sans text-zinc-900 ${
+                            (currentPost.caption || '').length <= 140
+                              ? 'text-base sm:text-xl font-medium leading-relaxed tracking-wide text-center py-5'
+                              : 'text-xs sm:text-sm font-normal leading-[1.9] text-left'
+                          }`}
+                        >
+                          {currentPost.caption}
+                        </div>
+                        <div className="border-b border-zinc-200 pt-3" />
+                      </div>
+                    </div>
+                  )}
+
                   <AnimatePresence>
                     {showStarAnim && (
                       <motion.div
@@ -876,18 +925,20 @@ function ZineViewerContent() {
                     )}
                   </AnimatePresence>
 
-                  <a
-                    href={currentPost.media_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      triggerPageFlipHaptic();
-                    }}
-                    className="absolute top-3 right-3 p-1.5 rounded-lg bg-black/60 hover:bg-[#FACC15] hover:text-zinc-950 active:bg-[#FACC15] active:text-zinc-950 active:scale-90 text-white shadow backdrop-blur opacity-0 group-hover:opacity-100 transition-all duration-150 z-20"
-                  >
-                    <Maximize2 size={13} />
-                  </a>
+                  {currentPost.media_url && currentPost.media_type !== 'text' && (
+                    <a
+                      href={currentPost.media_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        triggerPageFlipHaptic();
+                      }}
+                      className="absolute top-3 right-3 p-1.5 rounded-lg bg-black/60 hover:bg-[#FACC15] hover:text-zinc-950 active:bg-[#FACC15] active:text-zinc-950 active:scale-90 text-white shadow backdrop-blur opacity-0 group-hover:opacity-100 transition-all duration-150 z-20"
+                    >
+                      <Maximize2 size={13} />
+                    </a>
+                  )}
                 </motion.div>
 
                 {/* 奥付・タイポグラフィ（シェア・非表示・通報） */}
@@ -906,7 +957,7 @@ function ZineViewerContent() {
                     <h2 className="text-sm font-semibold tracking-wide text-zinc-100 truncate">
                       {currentPost.title}
                     </h2>
-                    {currentPost.caption && (
+                    {currentPost.caption && currentPost.media_type !== 'text' && (
                       <p className="text-xs text-zinc-400 line-clamp-1 font-sans">
                         {currentPost.caption}
                       </p>
