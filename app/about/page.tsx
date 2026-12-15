@@ -15,30 +15,14 @@ import {
   KeyRound,
 } from 'lucide-react';
 
-// MYNE ロゴマーク（白マット額縁とスターを抽象化した幾何学シンボル）
-function MyneLogoMark({ className = 'w-5 h-5' }: { className?: string }) {
+// MYNE 実アプリアイコン（public/app-icon.jpg）
+function MyneLogoMark({ className = 'w-6 h-6' }: { className?: string }) {
   return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className={className}
-      aria-hidden="true"
-    >
-      <rect
-        x="3"
-        y="3"
-        width="18"
-        height="18"
-        rx="2"
-        stroke="currentColor"
-        strokeWidth="1.75"
-      />
-      <path
-        d="M12 7.2L13.15 10.85L16.8 12L13.15 13.15L12 16.8L10.85 13.15L7.2 12L10.85 10.85L12 7.2Z"
-        fill="#FACC15"
-      />
-    </svg>
+    <img
+      src="/app-icon.jpg"
+      alt="MYNE"
+      className={`${className} rounded-[6px] object-cover shrink-0 shadow-[0_2px_10px_rgba(250,204,21,0.2)]`}
+    />
   );
 }
 
@@ -121,7 +105,7 @@ export default function AboutPage() {
           onClick={() => triggerPageFlipHaptic()}
           className="flex items-center gap-2.5 group text-zinc-100"
         >
-          <MyneLogoMark className="w-5 h-5 text-zinc-200 group-hover:text-[#FACC15] transition-colors" />
+          <MyneLogoMark className="w-6 h-6 group-hover:scale-105 transition-transform" />
           <span
             style={{ fontFamily: 'var(--font-unbounded), sans-serif' }}
             className="text-sm font-bold tracking-[0.14em] group-hover:text-[#FACC15] transition-colors"
@@ -154,7 +138,7 @@ export default function AboutPage() {
         <section className="py-16 md:py-24 border-b border-zinc-900 space-y-10">
           <div className="space-y-6 max-w-2xl">
             <div className="flex items-center gap-2.5">
-              <MyneLogoMark className="w-4 h-4 text-zinc-400" />
+              <MyneLogoMark className="w-5 h-5" />
               <p className="text-xs font-mono tracking-[0.22em] text-[#FACC15] uppercase">
                 MYNE IS
               </p>
@@ -637,7 +621,7 @@ export default function AboutPage() {
         <footer className="pt-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-[11px] font-mono text-zinc-500">
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-zinc-400">
-              <MyneLogoMark className="w-3.5 h-3.5 text-zinc-400" />
+              <MyneLogoMark className="w-4 h-4" />
               <span>MYNE — DIGITAL ZINE ARCHIVE</span>
             </div>
             <p>Where fragments become starred. 50 Fragments / Vol · Weekly Release.</p>
