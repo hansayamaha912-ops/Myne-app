@@ -485,7 +485,7 @@ export default function BookshelfPage() {
           )}
         </section>
 
-        <footer className="pt-8 border-t border-zinc-900/80 flex flex-col sm:flex-row justify-between items-center gap-4 text-[11px] font-mono text-zinc-600">
+       <footer className="pt-8 border-t border-zinc-900/80 flex flex-col sm:flex-row justify-between items-center gap-4 text-[11px] font-mono text-zinc-600">
           <div>
             <span>MYNE © 2026</span>
             <span className="mx-2">·</span>
@@ -494,6 +494,13 @@ export default function BookshelfPage() {
           <div className="flex items-center gap-6">
             <span>50 Fragments / Vol</span>
             <span>Weekly Release</span>
+            <Link
+              href="/about"
+              onClick={() => triggerPageFlipHaptic()}
+              className="hover:text-[#FACC15] active:text-[#FACC15] transition-colors underline underline-offset-4"
+            >
+              About
+            </Link>
             <Link
               href="/privacy"
               onClick={() => triggerPageFlipHaptic()}
