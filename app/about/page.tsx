@@ -15,26 +15,53 @@ import {
   KeyRound,
 } from 'lucide-react';
 
+// MYNE ロゴマーク（白マット額縁とスターを抽象化した幾何学シンボル）
+function MyneLogoMark({ className = 'w-5 h-5' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect
+        x="3"
+        y="3"
+        width="18"
+        height="18"
+        rx="2"
+        stroke="currentColor"
+        strokeWidth="1.75"
+      />
+      <path
+        d="M12 7.2L13.15 10.85L16.8 12L13.15 13.15L12 16.8L10.85 13.15L7.2 12L10.85 10.85L12 7.2Z"
+        fill="#FACC15"
+      />
+    </svg>
+  );
+}
+
 const SECRETS = [
   {
     num: '1',
-    title: '未完成のまま、棚に置いてください',
-    body: 'タイムラインはいつも「完成品」を求めてきますが、本当に面白い思考はたいてい途中の断片に宿ります。ボツになった構図も、30秒のスケッチも、一行のメモも、白いマットの額縁に入れれば独立した1ページになります。',
+    title: 'Leave your work unfinished on the shelf',
+    body: 'Social feeds always demand polished masterpieces, yet the most honest ideas live inside unfinished fragments. Rejected compositions, 30-second sound sketches, or a single line of text become standalone pages once framed inside a white mat.',
   },
   {
     num: '2',
-    title: '投稿した直後の静けさを楽しんでください',
-    body: 'MYNE には公開いいね数も、リアルタイムの通知もありません。誰かがあなたの断片に STAR を付けても、その記録は7日後に一度だけ静かに届きます。数字を待つ時間を手放し、次の制作に戻ってください。',
+    title: 'Enjoy the silence right after you publish',
+    body: 'MYNE has no public like counts and no real-time notifications. When someone stars your fragment, that reflection is delivered quietly only once—seven days later. Step away from the metrics and go back to making.',
   },
   {
     num: '3',
-    title: '「文脈は、隣り合うページから生まれる」',
-    body: '写真、3Dモデル、音源、そして言葉。異なる表現の断片が同じ1冊の号（最大50枠）に綴じられることで、自分ひとりでは作れなかった思いがけない組み合わせとコレクションが立ち上がります。',
+    title: '“Context emerges from neighboring pages”',
+    body: 'Photography, 3D sculptures, sound loops, and written fragments. When disparate mediums are bound together inside a single 50-page issue, unexpected dialogues form that no single creator could design alone.',
   },
   {
     num: '4',
-    title: '忘れないでください',
-    body: '目的はフォロワーを増やすことではない。目的は、今の自分が作った断片を、消えない本棚に残し、歩みを進めることだ。',
+    title: 'Remember',
+    body: 'The goal is not to grow a follower count. The goal is to preserve the fragments of who you are making right now on a shelf that does not scroll away.',
   },
 ];
 
@@ -42,46 +69,34 @@ const SHOWCASE_STEPS = [
   {
     id: 'capture',
     title: 'Capture',
-    subtitle: '断片を置く（File & Text）',
-    desc: '写真、音源、3Dモデル（.glb）、そしてテキスト。アカウント登録なしで、手元の断片をそのまま今週の号に預けられます。',
+    desc: 'Drop images, audio tracks, 3D models (.glb), or raw text fragments directly into the current weekly issue—no account sign-up required.',
     mobileBadge: 'SUBMIT · FILE / TEXT',
-    mobileTitle: '未公開の断片をそのまま投稿',
+    mobileTitle: 'Publish raw fragments in seconds',
     screenTag: 'ISSUE VOL.01 · SUBMIT',
-    screenHeadline: 'DROP FRAGMENT OR WRITE TEXT',
-    accent: '#FACC15',
   },
   {
     id: 'curate',
     title: 'Curate',
-    subtitle: '50ページで1冊になる',
-    desc: '毎週1冊だけ発行されるデジタルZINE。白マットの額縁に1点ずつ収められ、本のようにページをめくって鑑賞します。',
+    desc: 'Every week closes into a 50-fragment digital ZINE. Each work is mounted on a white mat and flipped through like a physical book.',
     mobileBadge: 'PAGE 04 / 50',
-    mobileTitle: '白マットの額縁と紙めくり体験',
+    mobileTitle: 'White-mat framing & page-flip reading',
     screenTag: 'VOL.01 · WHITE MAT VIEWER',
-    screenHeadline: 'NO INFINITE FEED. JUST ONE PAGE.',
-    accent: '#FAFAFA',
   },
   {
     id: 'star',
     title: 'Star',
-    subtitle: '公開いいね数なしの静かな記録',
-    desc: '他人のいいね数は一切見えません。心が動いた断片にだけ、自分だけの STAR を静かに残します。',
+    desc: 'Public counts are completely hidden. Quietly star the fragments that resonate with you and keep them in your personal archive.',
     mobileBadge: '★ STARRED',
-    mobileTitle: '公開数字ゼロ・自分だけの保存',
+    mobileTitle: 'Zero public metrics, private saving',
     screenTag: 'PRIVATE APPRECIATION',
-    screenHeadline: 'WHERE FRAGMENTS BECOME STARRED',
-    accent: '#FACC15',
   },
   {
     id: 'reflect',
     title: 'Reflect',
-    subtitle: '7日後に一度だけ届く反響',
-    desc: 'リアルタイム通知を遮断し、寄稿から7日が経過した作品に届いた STARRED の記録だけがまとめて届きます。',
+    desc: 'Real-time noise is muted. Seven days after publishing, a quiet reflection digest reveals the stars your fragment gathered over the week.',
     mobileBadge: '7-DAY DIGEST · NEW',
-    mobileTitle: '1週間後に届く静かなダイジェスト',
+    mobileTitle: 'One quiet reflection after 7 days',
     screenTag: 'ARCHIVE · WEEKLY REFLECTION',
-    screenHeadline: '7-DAY QUIET REFLECTION DIGEST',
-    accent: '#FACC15',
   },
 ];
 
@@ -99,19 +114,17 @@ export default function AboutPage() {
 
   return (
     <main className="min-h-screen bg-[#060608] text-zinc-100 selection:bg-[#FACC15] selection:text-zinc-950 px-6 md:px-12 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(4rem+env(safe-area-inset-bottom))]">
-      {/* トップナビゲーション */}
+      {/* Top Navigation */}
       <header className="max-w-5xl mx-auto flex items-center justify-between pb-6 border-b border-zinc-900">
         <Link
           href="/"
           onClick={() => triggerPageFlipHaptic()}
-          className="flex items-center gap-2.5 group"
+          className="flex items-center gap-2.5 group text-zinc-100"
         >
-          <span className="w-6 h-6 rounded bg-[#FACC15] text-zinc-950 font-mono font-bold text-xs flex items-center justify-center">
-            M
-          </span>
+          <MyneLogoMark className="w-5 h-5 text-zinc-200 group-hover:text-[#FACC15] transition-colors" />
           <span
             style={{ fontFamily: 'var(--font-unbounded), sans-serif' }}
-            className="text-sm font-bold tracking-wider text-zinc-100 group-hover:text-[#FACC15] transition-colors"
+            className="text-sm font-bold tracking-[0.14em] group-hover:text-[#FACC15] transition-colors"
           >
             MYNE
           </span>
@@ -137,36 +150,39 @@ export default function AboutPage() {
       </header>
 
       <div className="max-w-5xl mx-auto">
-        {/* ヒーロー定義セクション */}
+        {/* Hero Manifesto Section */}
         <section className="py-16 md:py-24 border-b border-zinc-900 space-y-10">
           <div className="space-y-6 max-w-2xl">
-            <p className="text-xs font-mono tracking-[0.22em] text-[#FACC15] uppercase">
-              MYNE IS
-            </p>
+            <div className="flex items-center gap-2.5">
+              <MyneLogoMark className="w-4 h-4 text-zinc-400" />
+              <p className="text-xs font-mono tracking-[0.22em] text-[#FACC15] uppercase">
+                MYNE IS
+              </p>
+            </div>
 
             <ol className="space-y-4 text-base sm:text-lg text-zinc-200 leading-relaxed font-normal">
               <li className="flex items-baseline gap-4">
                 <span className="font-mono text-xs text-zinc-500 shrink-0">a.</span>
                 <span>
-                  公開いいね数やリアルタイム通知を手放し、クリエイターの断片を静かに保存するためのデジタルZINEアーカイブ
+                  A quiet digital ZINE archive for preserving creative fragments without public like counts or real-time notifications
                 </span>
               </li>
               <li className="flex items-baseline gap-4">
                 <span className="font-mono text-xs text-zinc-500 shrink-0">b.</span>
                 <span>
-                  流れて消えるタイムラインの残骸から、週に1冊の「めくれる本棚」を組み立てるためのツールキット
+                  A toolkit for assembling weekly page-flipping editions out of the scraps left behind by fast timelines
                 </span>
               </li>
               <li className="flex items-baseline gap-4">
                 <span className="font-mono text-xs text-zinc-500 shrink-0">c.</span>
                 <span>
-                  写真・3D・音・言葉がジャンルを超えて隣り合う、創造の断片のコレクション
+                  A collective shelf where photography, 3D objects, sound sketches, and words sit side by side
                 </span>
               </li>
             </ol>
 
             <p className="text-sm text-zinc-400 leading-[1.9] pt-2">
-              MYNE は、写真家、3Dアーティスト、トラックメイカー、デザイナー、そして既存のSNSの数字競争に疲れたすべての作り手が、未完成の断片を持ち寄り、1冊の号として綴じるための場所です。
+              MYNE is built for photographers, 3D artists, sound makers, designers, and anyone tired of algorithmic feeds—a calm room to gather unfinished fragments and bind them into a single weekly volume.
             </p>
           </div>
 
@@ -190,7 +206,7 @@ export default function AboutPage() {
           </div>
         </section>
 
-        {/* HOW IT WORKS（Are.na 風 自動切り替え＆クリック連動ショーケース） */}
+        {/* How it works (Interactive Two-Device Showcase) */}
         <section
           onMouseEnter={() => setIsPaused(true)}
           onMouseLeave={() => setIsPaused(false)}
@@ -206,11 +222,10 @@ export default function AboutPage() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-            {/* 左側：デスクトップ＋iPhone 重ねモックアップ */}
+            {/* Left: Desktop + iPhone Overlapping Mockups */}
             <div className="lg:col-span-8 relative pb-8 sm:pb-10 pr-0 sm:pr-4">
-              {/* デスクトップ枠 */}
+              {/* Desktop Frame */}
               <div className="rounded-2xl border border-zinc-800 bg-[#0b0b0f] shadow-[0_24px_70px_rgba(0,0,0,0.85)] overflow-hidden">
-                {/* ブラウザ上部バー */}
                 <div className="px-4 py-2.5 border-b border-zinc-900 bg-zinc-950/90 flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-full bg-zinc-800" />
@@ -223,7 +238,6 @@ export default function AboutPage() {
                   <span className="w-8" />
                 </div>
 
-                {/* デスクトップ画面コンテンツ（切り替えアニメーション） */}
                 <div className="p-6 sm:p-10 min-h-[300px] sm:min-h-[360px] flex items-center justify-center bg-[#07070a] relative overflow-hidden">
                   <AnimatePresence mode="wait">
                     <motion.div
@@ -265,7 +279,7 @@ export default function AboutPage() {
                               WHITE MAT EDITION · NO. 04
                             </span>
                             <p className="text-sm font-sans font-medium leading-relaxed">
-                              「完成させる前に、まず棚に置いてみる。隣り合う誰かの音や3Dと並ぶことで、新しい文脈が生まれる。」
+                              “Place the fragment on the shelf before it feels finished. New meaning appears when it sits beside someone else’s sound or sculpture.”
                             </p>
                           </div>
                           <div className="flex items-center justify-between font-mono text-[10px] text-zinc-400 pt-1">
@@ -285,7 +299,7 @@ export default function AboutPage() {
                               ★ STARRED PRIVATELY
                             </p>
                             <p className="text-xs text-zinc-400">
-                              公開いいね数は非表示。あなたのアーカイブだけが静かに保存されます。
+                              Public like counts stay hidden. Saved quietly to your personal archive.
                             </p>
                           </div>
                         </div>
@@ -321,7 +335,7 @@ export default function AboutPage() {
                 </div>
               </div>
 
-              {/* 左下に重なる iPhone モックアップ */}
+              {/* Bottom-Left Overlapping iPhone Mockup */}
               <div className="hidden sm:block absolute -bottom-2 -left-4 w-56 rounded-[26px] border-2 border-zinc-800 bg-[#060608] p-3.5 shadow-[0_20px_50px_rgba(0,0,0,0.95)] z-20">
                 <div className="w-12 h-1 rounded-full bg-zinc-800 mx-auto mb-3" />
                 <AnimatePresence mode="wait">
@@ -353,7 +367,7 @@ export default function AboutPage() {
               </div>
             </div>
 
-            {/* 右側：Are.na 風縦ライン＋ステップ一覧 */}
+            {/* Right: Vertical Timeline Selector */}
             <div className="lg:col-span-4 border-l border-zinc-800 pl-6 space-y-6">
               {SHOWCASE_STEPS.map((step, index) => {
                 const isActive = index === activeStep;
@@ -367,7 +381,6 @@ export default function AboutPage() {
                     }}
                     className="block text-left w-full relative group cursor-pointer"
                   >
-                    {/* 左側の縦ライン上のインジケータードット */}
                     <span
                       className={`absolute -left-[28.5px] top-1.5 w-2 h-2 rounded-full transition-all ${
                         isActive
@@ -400,7 +413,7 @@ export default function AboutPage() {
           </div>
         </section>
 
-        {/* ビジュアル・ショーケース（4つのメディア仕様） */}
+        {/* Visual Specimens (4 Medium Cards) */}
         <section className="py-16 md:py-24 border-b border-zinc-900 space-y-10">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="space-y-2">
@@ -500,9 +513,9 @@ export default function AboutPage() {
                     TEXT FRAGMENT
                   </span>
                   <p className="text-xs font-sans leading-relaxed text-zinc-800 font-medium">
-                    完成させる前に、まず棚に置く。
+                    Place it on the shelf before it is finished.
                     <br />
-                    評価の数字は、7日後の自分に任せておけばいい。
+                    Leave the numbers for seven days from now.
                   </p>
                   <div className="border-b border-zinc-200 pt-2" />
                 </div>
@@ -517,7 +530,7 @@ export default function AboutPage() {
             </div>
           </div>
 
-          {/* 7-DAY DIGEST & SYNC バナー */}
+          {/* 7-DAY DIGEST & SYNC Banners */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2">
             <div className="rounded-2xl border border-zinc-800/90 bg-[#0d0d11] p-6 flex items-center justify-between gap-4">
               <div className="space-y-1.5">
@@ -526,10 +539,10 @@ export default function AboutPage() {
                   <span>7-DAY DIGEST</span>
                 </div>
                 <p className="text-sm font-semibold text-zinc-100">
-                  反響は7日後に一度だけ届く
+                  Reflections arrive once after 7 days
                 </p>
                 <p className="text-xs text-zinc-400 leading-relaxed">
-                  リアルタイム通知を遮断し、1週間熟成された STARRED の記録だけを受け取ります。
+                  Real-time alerts are disabled. Receive a single quiet digest of accumulated stars after one week.
                 </p>
               </div>
               <div className="shrink-0 w-16 h-16 rounded-xl bg-zinc-950 border border-zinc-800 flex flex-col items-center justify-center font-mono">
@@ -545,10 +558,10 @@ export default function AboutPage() {
                   <span>ZERO SIGN-UP</span>
                 </div>
                 <p className="text-sm font-semibold text-zinc-100">
-                  登録不要・端末間 SYNC LINK
+                  No login walls · Cross-device SYNC LINK
                 </p>
                 <p className="text-xs text-zinc-400 leading-relaxed">
-                  メールもパスワードも不要。専用リンク1つで iPhone・iPad・PC の本棚をそのまま同期できます。
+                  No email or password required. Sync your shelf across iPhone, iPad, and desktop with a single link.
                 </p>
               </div>
               <div className="shrink-0 px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 font-mono text-[10px] text-zinc-300">
@@ -558,29 +571,29 @@ export default function AboutPage() {
           </div>
         </section>
 
-        {/* アルゴリズムなし・広告なし宣言 */}
+        {/* No Algorithms / No Ads Declaration */}
         <section className="py-16 md:py-20 border-b border-zinc-900">
           <div className="max-w-2xl space-y-4">
             <p className="text-[11px] font-mono tracking-[0.22em] text-zinc-500 uppercase">
               NO ALGORITHMS · NO METRICS
             </p>
             <h2 className="text-lg sm:text-xl font-semibold text-zinc-100 leading-snug">
-              広告なし、おすすめ表示なし、公開いいね数なし
+              No ads, no personalized feeds, no public like counts
             </h2>
             <p className="text-sm text-zinc-400 leading-[1.95] font-normal">
-              MYNE では、アルゴリズムによって特定の投稿が拡散されたり、数字の多さで優劣が可視化されることはありません。あなたが目にするのは、同じ号に偶然居合わせた作り手たちの断片だけ。登録もログインも不要で、誰にでも開かれた静かな閲覧室として設計されています。
+              On MYNE, algorithms never push certain works over others or rank creators by popularity. Everything you see is simply what fellow makers placed into the same issue. Open to anyone without sign-up walls, built as a quiet reading room for creative fragments.
             </p>
           </div>
         </section>
 
-        {/* 秘密（SECRETS — Are.na オマージュのマニフェスト） */}
+        {/* Secrets Manifesto */}
         <section className="py-16 md:py-24 border-b border-zinc-900 space-y-12">
           <div className="space-y-2">
             <p className="text-[11px] font-mono tracking-[0.22em] text-[#FACC15] uppercase">
-              SECRETS
+              MANIFESTO
             </p>
             <h2 className="text-lg sm:text-xl font-semibold text-zinc-100">
-              秘密
+              Secrets
             </h2>
           </div>
 
@@ -620,10 +633,13 @@ export default function AboutPage() {
           </div>
         </section>
 
-        {/* フッター（奥付） */}
+        {/* Colophon Footer */}
         <footer className="pt-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-[11px] font-mono text-zinc-500">
           <div className="space-y-1">
-            <p className="text-zinc-400">MYNE — DIGITAL ZINE ARCHIVE</p>
+            <div className="flex items-center gap-2 text-zinc-400">
+              <MyneLogoMark className="w-3.5 h-3.5 text-zinc-400" />
+              <span>MYNE — DIGITAL ZINE ARCHIVE</span>
+            </div>
             <p>Where fragments become starred. 50 Fragments / Vol · Weekly Release.</p>
           </div>
           <div className="flex items-center gap-4">
