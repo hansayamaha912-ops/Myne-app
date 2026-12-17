@@ -19,7 +19,7 @@ import {
 function MyneLogoMark({ className = 'w-6 h-6' }: { className?: string }) {
   return (
     <img
-      src="/app-icon.jpg"
+      src="/AppIcon.png"
       alt="MYNE"
       className={`${className} rounded-[6px] object-cover shrink-0 shadow-[0_2px_10px_rgba(250,204,21,0.2)]`}
     />
