@@ -382,6 +382,9 @@ function ZineViewerContent() {
   const [showStarAnim, setShowStarAnim] = useState(false);
   const lastTapRef = useRef<number>(0);
 
+  // キャプション全文シート用ステート
+  const [showCaptionSheet, setShowCaptionSheet] = useState(false);
+
   // シェアモーダル用ステート
   const [showShareModal, setShowShareModal] = useState(false);
   const [storyPreviewUrl, setStoryPreviewUrl] = useState<string | null>(null);
@@ -397,6 +400,11 @@ function ZineViewerContent() {
     }
     setClientId(storedId);
   }, []);
+
+  // ページが切り替わったらキャプション全文シートを閉じる
+  useEffect(() => {
+    setShowCaptionSheet(false);
+  }, [currentIndex]);
 
   useEffect(() => {
     const fetchZineData = async () => {
@@ -472,6 +480,7 @@ function ZineViewerContent() {
   const handleOpenShare = async () => {
     if (!currentPost) return;
     triggerPageFlipHaptic();
+    setShowCaptionSheet(false);
     setShowShareModal(true);
     setCopiedLink(false);
     setGeneratingCard(true);
@@ -708,13 +717,17 @@ function ZineViewerContent() {
         if (e.key === 'Escape') setShowShareModal(false);
         return;
       }
+      if (showCaptionSheet) {
+        if (e.key === 'Escape') setShowCaptionSheet(false);
+        return;
+      }
       if (e.key === 'ArrowRight') nextSlide();
       if (e.key === 'ArrowLeft') prevSlide();
       if (e.key === 'Escape') router.push('/');
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [currentIndex, posts.length, router, showShareModal]);
+  }, [currentIndex, posts.length, router, showShareModal, showCaptionSheet]);
 
   if (loading) {
     return (
@@ -811,7 +824,7 @@ function ZineViewerContent() {
                 initial="enter"
                 animate="center"
                 exit="exit"
-                drag="x"
+                drag={showCaptionSheet ? false : 'x'}
                 dragConstraints={{ left: 0, right: 0 }}
                 dragElastic={0.2}
                 onDragEnd={handleDragEnd}
@@ -943,7 +956,7 @@ function ZineViewerContent() {
 
                 {/* 奥付・タイポグラフィ（シェア・非表示・通報） */}
                 <div className="mt-4 pt-3 border-t border-zinc-800/80 flex justify-between items-end gap-2 z-10">
-                  <div className="space-y-0.5 max-w-[52%]">
+                  <div className="space-y-0.5 max-w-[52%] min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest block">
                         NO. {(currentIndex + 1).toString().padStart(2, '0')}
@@ -958,9 +971,24 @@ function ZineViewerContent() {
                       {currentPost.title}
                     </h2>
                     {currentPost.caption && currentPost.media_type !== 'text' && (
-                      <p className="text-xs text-zinc-400 line-clamp-1 font-sans">
-                        {currentPost.caption}
-                      </p>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          triggerPageFlipHaptic();
+                          setShowCaptionSheet(true);
+                        }}
+                        className="w-full text-left flex items-center gap-1.5 group/caption cursor-pointer"
+                      >
+                        <p className="text-xs text-zinc-400 group-hover/caption:text-zinc-200 transition-colors line-clamp-1 font-sans">
+                          {currentPost.caption}
+                        </p>
+                        {currentPost.caption.length > 26 && (
+                          <span className="text-[9px] font-mono text-[#FACC15]/80 group-hover/caption:text-[#FACC15] shrink-0 tracking-wider">
+                            MORE
+                          </span>
+                        )}
+                      </button>
                     )}
                   </div>
 
@@ -1006,6 +1034,59 @@ function ZineViewerContent() {
                     </button>
                   </div>
                 </div>
+
+                {/* キャプション全文オーバーレイシート（案1） */}
+                <AnimatePresence>
+                  {showCaptionSheet && currentPost.caption && currentPost.media_type !== 'text' && (
+                    <motion.div
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.2 }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        triggerPageFlipHaptic();
+                        setShowCaptionSheet(false);
+                      }}
+                      className="absolute inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-end p-4 sm:p-5 cursor-pointer"
+                    >
+                      <motion.div
+                        initial={{ y: 28, opacity: 0 }}
+                        animate={{ y: 0, opacity: 1 }}
+                        exit={{ y: 28, opacity: 0 }}
+                        transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-full max-h-[75%] overflow-y-auto rounded-xl border border-zinc-800 bg-[#0d0d11] p-5 space-y-3 shadow-2xl cursor-auto select-text"
+                      >
+                        <div className="flex items-start justify-between gap-3 border-b border-zinc-800/80 pb-3">
+                          <div className="min-w-0">
+                            <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest block">
+                              NO. {(currentIndex + 1).toString().padStart(2, '0')} · {currentPost.author_name}
+                            </span>
+                            <h3 className="text-sm font-semibold text-zinc-100 mt-0.5 break-words">
+                              {currentPost.title}
+                            </h3>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              triggerPageFlipHaptic();
+                              setShowCaptionSheet(false);
+                            }}
+                            className="p-1.5 rounded-lg border border-zinc-800 text-zinc-400 hover:bg-[#FACC15] hover:text-zinc-950 hover:border-[#FACC15] transition-colors shrink-0 cursor-pointer"
+                            aria-label="閉じる"
+                          >
+                            <X size={14} />
+                          </button>
+                        </div>
+
+                        <p className="text-xs sm:text-sm text-zinc-200 leading-[1.85] whitespace-pre-wrap break-words font-sans">
+                          {currentPost.caption}
+                        </p>
+                      </motion.div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </motion.div>
             </AnimatePresence>
           </div>
