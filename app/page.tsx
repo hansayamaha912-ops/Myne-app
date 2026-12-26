@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '../src/lib/supabase';
 import { ensureCurrentWeeklyZine, getCurrentJstWeekInfo, MAX_POSTS_PER_ZINE } from '../src/lib/zine-auto';
 import { triggerPageFlipHaptic } from '../src/lib/native';
+import { useLanguage } from '../src/components/LanguageProvider';
 import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
 import { Plus, BookOpen, Star, Loader2, ArrowRight, ArrowLeft } from 'lucide-react';
@@ -89,6 +90,7 @@ function MyneMark({ className = 'w-8 h-8' }: { className?: string }) {
 export default function BookshelfPage() {
   const router = useRouter();
   const supabase = createClient();
+  const { t, lang, toggleLang } = useLanguage();
   const [zines, setZines] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [hasUnreadDigest, setHasUnreadDigest] = useState(false);
@@ -224,7 +226,7 @@ export default function BookshelfPage() {
                   MYNE
                 </h1>
                 <p className="text-[11px] font-mono tracking-widest text-zinc-500 uppercase">
-                  Where fragments become starred
+                  {t.tagline}
                 </p>
               </div>
             </motion.div>
@@ -246,7 +248,7 @@ export default function BookshelfPage() {
               onClick={handleCloseModal}
               className="fixed top-[calc(1rem+env(safe-area-inset-top))] left-5 text-xs font-mono tracking-widest text-zinc-400 hover:text-zinc-950 hover:bg-[#FACC15] hover:border-[#FACC15] active:text-zinc-950 active:bg-[#FACC15] active:border-[#FACC15] active:scale-95 transition-all duration-150 py-2.5 px-3.5 rounded-lg bg-zinc-900/90 border border-zinc-800 z-[100] flex items-center gap-2 cursor-pointer shadow-lg select-none"
             >
-              <ArrowLeft size={14} /> SHELF
+              <ArrowLeft size={14} /> {t.shelf}
             </button>
 
             <motion.div
@@ -298,7 +300,7 @@ export default function BookshelfPage() {
                   </span>
                   {!isOpening && (
                     <span className="text-[10px] font-mono text-zinc-300 group-hover:text-zinc-950 group-hover:bg-[#FACC15] group-hover:border-[#FACC15] group-active:text-zinc-950 group-active:bg-[#FACC15] group-active:border-[#FACC15] transition-colors duration-150 animate-pulse bg-zinc-900/90 px-3 py-1 rounded-full border border-zinc-700">
-                      TAP TO OPEN →
+                      {t.tapToOpen}
                     </span>
                   )}
                 </div>
@@ -315,7 +317,7 @@ export default function BookshelfPage() {
                     {selectedZine.title}
                   </h3>
                   <p className="text-xs text-zinc-500 font-mono">
-                    {selectedZine.posts?.length || 0} / {MAX_POSTS_PER_ZINE} FRAGMENTS
+                    {selectedZine.posts?.length || 0} / {MAX_POSTS_PER_ZINE} {t.fragmentsLabel}
                   </p>
                 </div>
               </motion.div>
@@ -346,12 +348,23 @@ export default function BookshelfPage() {
           </Link>
 
           <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                triggerPageFlipHaptic();
+                toggleLang();
+              }}
+              aria-label="言語を切り替え"
+              className="text-[10px] font-mono tracking-widest text-zinc-400 hover:text-zinc-100 border border-zinc-800 px-2.5 py-2 rounded-lg cursor-pointer transition-colors select-none"
+            >
+              {lang === 'ja' ? 'EN' : 'JA'}
+            </button>
             <Link
               href="/archive"
               onClick={() => triggerPageFlipHaptic()}
               className="relative text-xs font-mono tracking-widest text-zinc-400 bg-zinc-950/60 hover:text-zinc-950 hover:bg-[#FACC15] hover:border-[#FACC15] active:text-zinc-950 active:bg-[#FACC15] active:border-[#FACC15] active:scale-95 px-3.5 py-2 rounded-lg border border-zinc-800 transition-all duration-150 select-none"
             >
-              ARCHIVE
+              {t.archive}
               {hasUnreadDigest && (
                 <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-[#FACC15] shadow-[0_0_8px_rgba(250,204,21,0.9)]" />
               )}
@@ -359,7 +372,7 @@ export default function BookshelfPage() {
             <Link
               href="/submit"
               onClick={() => triggerPageFlipHaptic()}
-              aria-label="Submit"
+              aria-label={t.submit}
               className="w-9 h-9 rounded-lg bg-zinc-100 text-zinc-950 flex items-center justify-center hover:bg-[#FACC15] hover:shadow-[0_0_16px_rgba(250,204,21,0.45)] active:bg-[#FACC15] active:shadow-[0_0_16px_rgba(250,204,21,0.55)] active:scale-90 transition-all duration-150 shadow-sm select-none"
             >
               <Plus size={17} strokeWidth={2.4} />
@@ -372,11 +385,11 @@ export default function BookshelfPage() {
             <div className="flex items-center gap-2">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400/80 animate-pulse" />
               <h2 className="text-xs font-mono tracking-widest text-zinc-400 uppercase">
-                The Bookshelf
+                {t.bookshelf}
               </h2>
             </div>
             <span className="text-[11px] font-mono text-zinc-600">
-              {zines.length} {zines.length === 1 ? 'ISSUE' : 'ISSUES'} PUBLISHED
+              {zines.length} {t.issuesPublished}
             </span>
           </div>
 
@@ -387,13 +400,13 @@ export default function BookshelfPage() {
           ) : zines.length === 0 ? (
             <div className="h-64 flex flex-col items-center justify-center border border-dashed border-zinc-900 rounded-xl p-8 text-center text-zinc-600 font-mono text-xs space-y-3">
               <BookOpen size={24} className="opacity-40" />
-              <p className="tracking-widest uppercase">NO ISSUES PUBLISHED YET</p>
+              <p className="tracking-widest uppercase">{t.noIssuesYet}</p>
               <Link
                 href="/submit"
                 onClick={() => triggerPageFlipHaptic()}
                 className="text-zinc-400 underline underline-offset-4 hover:text-[#FACC15] active:text-[#FACC15] transition-colors tracking-wider uppercase"
               >
-                CONTRIBUTE FIRST FRAGMENT →
+                {t.contributeFirst}
               </Link>
             </div>
           ) : (
@@ -446,17 +459,17 @@ export default function BookshelfPage() {
                             </span>
                             {isCurrentWeek && !isFull && (
                               <span className={`text-[9px] font-mono tracking-widest uppercase px-2 py-0.5 rounded border ${theme.badge}`}>
-                                NOW OPEN
+                                {t.nowOpen}
                               </span>
                             )}
                             {isFull && (
                               <span className="text-[9px] font-mono tracking-widest text-zinc-400 uppercase bg-zinc-900/90 px-2 py-0.5 rounded border border-zinc-700/60">
-                                FULL
+                                {t.full}
                               </span>
                             )}
                           </div>
                           <span className="text-[10px] font-mono text-zinc-500 px-2 py-0.5 rounded-full border border-transparent group-hover:text-zinc-950 group-hover:bg-[#FACC15] group-active:text-zinc-950 group-active:bg-[#FACC15] transition-all duration-150 flex items-center gap-1">
-                            TAKE <ArrowRight size={11} className="group-hover:translate-x-0.5 transition-transform" />
+                            {t.take} <ArrowRight size={11} className="group-hover:translate-x-0.5 transition-transform" />
                           </span>
                         </div>
 
@@ -472,7 +485,7 @@ export default function BookshelfPage() {
                             {zine.title}
                           </h3>
                           <div className="flex items-center justify-between pt-3 border-t border-zinc-800/60 text-[10px] font-mono text-zinc-500">
-                            <span>{postCount} / {MAX_POSTS_PER_ZINE} FRAGMENTS</span>
+                            <span>{postCount} / {MAX_POSTS_PER_ZINE} {t.fragmentsLabel}</span>
                             <span className="text-zinc-600">ISSUE #{zines.length - index}</span>
                           </div>
                         </div>
@@ -485,28 +498,28 @@ export default function BookshelfPage() {
           )}
         </section>
 
-       <footer className="pt-8 border-t border-zinc-900/80 flex flex-col sm:flex-row justify-between items-center gap-4 text-[11px] font-mono text-zinc-600">
+        <footer className="pt-8 border-t border-zinc-900/80 flex flex-col sm:flex-row justify-between items-center gap-4 text-[11px] font-mono text-zinc-600">
           <div>
             <span>MYNE © 2026</span>
             <span className="mx-2">·</span>
             <span>Serotonin Archive</span>
           </div>
           <div className="flex items-center gap-6">
-            <span>50 Fragments / Vol</span>
-            <span>Weekly Release</span>
+            <span>50 {t.fragmentsLabel} / Vol</span>
+            <span>{t.weeklyRelease}</span>
             <Link
               href="/about"
               onClick={() => triggerPageFlipHaptic()}
               className="hover:text-[#FACC15] active:text-[#FACC15] transition-colors underline underline-offset-4"
             >
-              About
+              {t.about}
             </Link>
             <Link
               href="/privacy"
               onClick={() => triggerPageFlipHaptic()}
               className="hover:text-[#FACC15] active:text-[#FACC15] transition-colors underline underline-offset-4"
             >
-              Privacy
+              {t.privacy}
             </Link>
           </div>
         </footer>

@@ -2,6 +2,7 @@ export type Lang = 'ja' | 'en';
 
 export const dict = {
   ja: {
+    // 既存のキー...
     shelf: '本棚',
     submit: '寄稿する',
     prev: '前へ',
@@ -27,8 +28,25 @@ export const dict = {
     alreadyReported: 'この作品はすでに通報済みです。',
     reportConfirm: '不適切なコンテンツとして運営に通報し、自分の画面から非表示にしますか？',
     reportDone: '通報を受け付け、この作品を非表示にしました。',
+
+    // トップページ（本棚）用に追加
+    archive: 'アーカイブ',
+    bookshelf: '本棚',
+    issuesPublished: '冊 公開中',
+    noIssuesYet: 'まだZINEが公開されていません',
+    contributeFirst: '最初の断片を寄稿する →',
+    tapToOpen: 'タップして開く →',
+    nowOpen: '受付中',
+    full: '満杯',
+    take: '手に取る',
+    fragmentsLabel: '断片',
+    weeklyRelease: '毎週リリース',
+    about: 'About',
+    privacy: 'Privacy',
+    tagline: '断片が、星になる場所',
   },
   en: {
+    // 既存のキー...
     shelf: 'SHELF',
     submit: 'SUBMIT',
     prev: 'PREV',
@@ -54,5 +72,21 @@ export const dict = {
     alreadyReported: 'You have already reported this fragment.',
     reportConfirm: 'Report this content and hide it from your view?',
     reportDone: 'Reported and hidden from your view.',
+
+    // トップページ（本棚）用に追加
+    archive: 'ARCHIVE',
+    bookshelf: 'The Bookshelf',
+    issuesPublished: 'ISSUES PUBLISHED',
+    noIssuesYet: 'NO ISSUES PUBLISHED YET',
+    contributeFirst: 'CONTRIBUTE FIRST FRAGMENT →',
+    tapToOpen: 'TAP TO OPEN →',
+    nowOpen: 'NOW OPEN',
+    full: 'FULL',
+    take: 'TAKE',
+    fragmentsLabel: 'FRAGMENTS',
+    weeklyRelease: 'Weekly Release',
+    about: 'About',
+    privacy: 'Privacy',
+    tagline: 'Where fragments become starred',
   },
 } as const;
