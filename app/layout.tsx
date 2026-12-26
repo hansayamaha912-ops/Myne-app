@@ -2,6 +2,7 @@ import { Unbounded, IBM_Plex_Sans_JP, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import NotificationRouter from "../src/components/NotificationRouter";
+import { LanguageProvider } from "../src/components/LanguageProvider";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -38,8 +39,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${unbounded.variable} ${ibmPlexSansJP.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <NotificationRouter />
-        {children}
+        <LanguageProvider>
+          <NotificationRouter />
+          {children}
+        </LanguageProvider>
       </body>
     </html>
   );

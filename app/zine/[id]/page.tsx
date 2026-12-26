@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState, useRef } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '../../../src/lib/supabase';
 import { triggerStarHaptic, triggerPageFlipHaptic } from '../../../src/lib/native';
+import { useLanguage } from '../../../src/components/LanguageProvider';
 import { motion, AnimatePresence, type Variants, type PanInfo } from 'framer-motion';
 import {
   ChevronLeft,
@@ -26,6 +27,7 @@ import {
 
 // 3D Model Viewer
 function ModelViewerComponent({ src }: { src: string }) {
+  const { t } = useLanguage();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -37,7 +39,7 @@ function ModelViewerComponent({ src }: { src: string }) {
     return (
       <div className="flex flex-col items-center justify-center gap-2 text-zinc-400 font-mono text-xs">
         <Loader2 size={18} className="animate-spin" />
-        <span>LOADING 3D SCENE...</span>
+        <span>{t.loadingScene}</span>
       </div>
     );
   }
@@ -67,6 +69,7 @@ function ModelViewerComponent({ src }: { src: string }) {
 
 // オーディオプレイヤー
 function AudioPlayerComponent({ src, coverUrl }: { src: string; coverUrl?: string | null }) {
+  const { t } = useLanguage();
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -181,7 +184,7 @@ function AudioPlayerComponent({ src, coverUrl }: { src: string; coverUrl?: strin
           />
         </div>
         <span className="text-[10px] font-mono text-zinc-500 tracking-widest block">
-          {isPlaying ? 'PLAYING AUDIO FRAGMENT' : 'TAP TO LISTEN'}
+          {isPlaying ? t.playingAudio : t.tapToListen}
         </span>
       </div>
     </div>
@@ -368,6 +371,7 @@ function ZineViewerContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const supabase = createClient();
+  const { t, lang, toggleLang } = useLanguage();
 
   const [zine, setZine] = useState<any>(null);
   const [posts, setPosts] = useState<any[]>([]);
@@ -598,8 +602,12 @@ function ZineViewerContent() {
     const isNamedAuthor = targetAuthor && targetAuthor !== 'ANONYMOUS';
 
     const confirmMessage = isNamedAuthor
-      ? `この作品と「${targetAuthor}」の投稿を自分の画面から即座に非表示にしますか？`
-      : 'この作品を自分の画面から即座に非表示にしますか？';
+      ? lang === 'ja'
+        ? `この作品と「${targetAuthor}」の投稿を自分の画面から即座に非表示にしますか？`
+        : `Hide this fragment and posts by "${targetAuthor}" from your view?`
+      : lang === 'ja'
+      ? 'この作品を自分の画面から即座に非表示にしますか？'
+      : 'Hide this fragment from your view?';
 
     if (!confirm(confirmMessage)) return;
 
@@ -632,11 +640,11 @@ function ZineViewerContent() {
     const postId = currentPost.id;
 
     if (reportedPosts[postId]) {
-      alert('この作品はすでに通報済みです。');
+      alert(t.alreadyReported);
       return;
     }
 
-    if (!confirm('不適切なコンテンツとして運営に通報し、自分の画面から非表示にしますか？')) return;
+    if (!confirm(t.reportConfirm)) return;
 
     try {
       setReportedPosts((prev) => ({ ...prev, [postId]: true }));
@@ -672,7 +680,7 @@ function ZineViewerContent() {
       const updated = posts.filter((p) => p.id !== postId);
       setPosts(updated);
       setCurrentIndex((prev) => Math.max(0, Math.min(prev, updated.length - 1)));
-      alert('通報を受け付け、この作品を非表示にしました。');
+      alert(t.reportDone);
     } catch (err) {
       console.error('Report error:', err);
     }
@@ -776,9 +784,9 @@ function ZineViewerContent() {
               triggerPageFlipHaptic();
               router.push('/');
             }}
-            className="text-xs font-mono tracking-widest text-zinc-400 border border-transparent hover:bg-[#FACC15] hover:text-zinc-950 hover:border-[#FACC15] active:bg-[#FACC15] active:text-zinc-950 active:border-[#FACC15] active:scale-95 transition-all duration-150 flex items-center gap-1 py-2 px-2.5 rounded-lg cursor-pointer"
+            className="text-xs font-mono tracking-widest text-zinc-400 border border-transparent hover:bg-[#FACC15] hover:text-zinc-950 hover:border-[#FACC15] active:bg-[#FACC15] active:text-zinc-950 active:border-[#FACC15] active:scale-95 transition-all duration-150 flex items-center gap-1 py-2 px-2.5 rounded-lg cursor-pointer whitespace-nowrap"
           >
-            <ArrowLeft size={14} /> SHELF
+            <ArrowLeft size={14} /> {t.shelf}
           </button>
         </div>
 
@@ -791,14 +799,26 @@ function ZineViewerContent() {
           </div>
         </div>
 
-        <div className="flex justify-end">
+        <div className="flex justify-end items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              triggerPageFlipHaptic();
+              toggleLang();
+            }}
+            aria-label="言語を切り替え"
+            className="text-[10px] font-mono tracking-widest text-zinc-400 hover:text-zinc-100 border border-zinc-800 px-2 py-1 rounded-md cursor-pointer transition-colors"
+          >
+            {lang === 'ja' ? 'EN' : 'JA'}
+          </button>
+
           <button
             type="button"
             onClick={() => {
               triggerPageFlipHaptic();
               router.push('/submit');
             }}
-            aria-label="寄稿する"
+            aria-label={t.submit}
             className="w-8 h-8 rounded-lg bg-zinc-100 text-zinc-950 flex items-center justify-center hover:bg-[#FACC15] hover:shadow-[0_0_16px_rgba(250,204,21,0.45)] active:bg-[#FACC15] active:shadow-[0_0_16px_rgba(250,204,21,0.55)] active:scale-90 transition-all duration-150 cursor-pointer"
           >
             <Plus size={16} strokeWidth={2.4} />
@@ -810,7 +830,7 @@ function ZineViewerContent() {
         <div className="absolute inset-x-8 -bottom-6 h-12 bg-black/95 blur-2xl rounded-[100%] pointer-events-none" />
 
         {posts.length === 0 ? (
-          <div className="text-center text-zinc-600 font-mono text-xs">まだ作品が収録されていません</div>
+          <div className="text-center text-zinc-600 font-mono text-xs">{t.noWorks}</div>
         ) : (
           <div className="relative w-full h-full flex items-center justify-center">
             <div className="absolute -left-3 inset-y-1.5 w-3 bg-[#111114] border-l border-zinc-800 rounded-l-md shadow-2xl z-0" />
@@ -890,7 +910,7 @@ function ZineViewerContent() {
                     <div className="w-full h-full flex items-center justify-center relative rounded bg-[#ffffff] cursor-move">
                       <ModelViewerComponent src={currentPost.media_url} />
                       <div className="absolute bottom-2 right-2 px-2 py-1 rounded bg-zinc-900/75 text-[9px] font-mono text-zinc-100 pointer-events-none backdrop-blur-sm">
-                        DRAG TO ROTATE
+                        {t.dragToRotate}
                       </div>
                     </div>
                   )}
@@ -963,7 +983,7 @@ function ZineViewerContent() {
                       </span>
                       {isLiked && (
                         <span className="text-[10px] font-mono font-bold text-[#FACC15] tracking-widest uppercase">
-                          ★ STARRED
+                          ★ {t.starred}
                         </span>
                       )}
                     </div>
@@ -985,7 +1005,7 @@ function ZineViewerContent() {
                         </p>
                         {currentPost.caption.length > 26 && (
                           <span className="text-[9px] font-mono text-[#FACC15]/80 group-hover/caption:text-[#FACC15] shrink-0 tracking-wider">
-                            MORE
+                            {t.more}
                           </span>
                         )}
                       </button>
@@ -995,7 +1015,7 @@ function ZineViewerContent() {
                   <div className="flex items-end gap-1.5 flex-shrink-0 font-mono">
                     <div className="text-right mr-1">
                       <span className="text-[9px] text-zinc-500 uppercase tracking-wider block">
-                        {currentPost.location ? `${currentPost.location}` : 'CONTRIBUTOR'}
+                        {currentPost.location ? `${currentPost.location}` : t.contributor}
                       </span>
                       <span className="text-xs font-semibold text-zinc-300">
                         {currentPost.author_name}
@@ -1005,7 +1025,7 @@ function ZineViewerContent() {
                     <button
                       type="button"
                       onClick={handleOpenShare}
-                      title="ストーリーズやリンクでシェア"
+                      title={t.shareTitle}
                       className="p-1.5 rounded bg-zinc-900/90 border border-zinc-800 text-zinc-300 hover:bg-[#FACC15] hover:text-zinc-950 hover:border-[#FACC15] active:bg-[#FACC15] active:text-zinc-950 active:border-[#FACC15] active:scale-90 transition-all duration-150 cursor-pointer"
                     >
                       <Share2 size={13} />
@@ -1014,7 +1034,7 @@ function ZineViewerContent() {
                     <button
                       type="button"
                       onClick={handleHidePostLocally}
-                      title="この作品を非表示（ブロック）"
+                      title={t.hideTitle}
                       className="p-1.5 rounded text-zinc-600 hover:text-[#FACC15] active:text-[#FACC15] active:scale-90 transition-all duration-150 cursor-pointer"
                     >
                       <EyeOff size={12} />
@@ -1023,7 +1043,7 @@ function ZineViewerContent() {
                     <button
                       type="button"
                       onClick={handleReportPost}
-                      title="不適切な作品を報告"
+                      title={t.reportTitle}
                       className={`p-1.5 rounded active:scale-90 transition-all duration-150 cursor-pointer ${
                         reportedPosts[currentPost.id]
                           ? 'text-red-400'
@@ -1074,7 +1094,7 @@ function ZineViewerContent() {
                               setShowCaptionSheet(false);
                             }}
                             className="p-1.5 rounded-lg border border-zinc-800 text-zinc-400 hover:bg-[#FACC15] hover:text-zinc-950 hover:border-[#FACC15] transition-colors shrink-0 cursor-pointer"
-                            aria-label="閉じる"
+                            aria-label={t.close}
                           >
                             <X size={14} />
                           </button>
@@ -1112,7 +1132,7 @@ function ZineViewerContent() {
             >
               <div className="flex items-center justify-between border-b border-zinc-800/80 pb-3">
                 <span className="text-xs font-mono tracking-widest text-zinc-300 uppercase">
-                  SHARE FRAGMENT
+                  {t.shareTitle}
                 </span>
                 <button
                   type="button"
@@ -1139,7 +1159,7 @@ function ZineViewerContent() {
                   ) : null}
                 </div>
                 <p className="mt-2.5 text-[10px] font-mono text-zinc-500 text-center">
-                  INSTAGRAM STORIES / SNAPCHAT 9:16 CARD
+                  {t.shareHint}
                 </p>
               </div>
 
@@ -1151,7 +1171,7 @@ function ZineViewerContent() {
                   className="w-full py-3 px-4 rounded-xl bg-zinc-100 text-zinc-950 font-semibold hover:bg-[#FACC15] hover:shadow-[0_0_20px_rgba(250,204,21,0.45)] active:bg-[#FACC15] active:scale-95 transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Share2 size={15} />
-                  <span>STORY / SNAPCHAT にシェア</span>
+                  <span>{t.shareStory}</span>
                 </button>
 
                 <div className="grid grid-cols-2 gap-2.5">
@@ -1163,12 +1183,12 @@ function ZineViewerContent() {
                     {copiedLink ? (
                       <>
                         <Check size={13} className="text-[#FACC15]" />
-                        <span className="text-[#FACC15]">COPIED</span>
+                        <span className="text-[#FACC15]">{t.copied}</span>
                       </>
                     ) : (
                       <>
                         <Link2 size={13} />
-                        <span>LINK COPY</span>
+                        <span>{t.copyLink}</span>
                       </>
                     )}
                   </button>
@@ -1180,7 +1200,7 @@ function ZineViewerContent() {
                     className="py-2.5 px-3 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-200 hover:border-[#FACC15] hover:text-[#FACC15] active:bg-[#FACC15] active:text-zinc-950 active:border-[#FACC15] active:scale-95 transition-all duration-150 flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Download size={13} />
-                    <span>SAVE CARD</span>
+                    <span>{t.saveCard}</span>
                   </button>
                 </div>
               </div>
@@ -1198,7 +1218,7 @@ function ZineViewerContent() {
           disabled={currentIndex === 0}
           className="px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 hover:border-[#FACC15] hover:text-[#FACC15] active:bg-[#FACC15] active:text-zinc-950 active:border-[#FACC15] disabled:opacity-20 disabled:pointer-events-none transition-all duration-150 flex items-center gap-1 cursor-pointer select-none"
         >
-          <ChevronLeft size={15} /> PREV
+          <ChevronLeft size={15} /> {t.prev}
         </motion.button>
 
         {currentPost ? (
@@ -1231,7 +1251,7 @@ function ZineViewerContent() {
                 size={14}
                 className={isLiked ? 'fill-zinc-950 text-zinc-950' : 'text-current'}
               />
-              <span>{isLiked ? 'STARRED' : 'STAR'}</span>
+              <span>{isLiked ? t.starred : t.star}</span>
             </motion.button>
           </div>
         ) : (
@@ -1247,7 +1267,7 @@ function ZineViewerContent() {
           disabled={currentIndex >= posts.length - 1}
           className="px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 hover:border-[#FACC15] hover:text-[#FACC15] active:bg-[#FACC15] active:text-zinc-950 active:border-[#FACC15] disabled:opacity-20 disabled:pointer-events-none transition-all duration-150 flex items-center gap-1 cursor-pointer select-none"
         >
-          NEXT <ChevronRight size={15} />
+          {t.next} <ChevronRight size={15} />
         </motion.button>
       </footer>
     </main>
