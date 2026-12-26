@@ -12,6 +12,7 @@ import {
   triggerStarHaptic,
   triggerSuccessHaptic,
 } from '../../src/lib/native';
+import { useLanguage } from '../../src/components/LanguageProvider';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   UploadCloud,
@@ -36,9 +37,118 @@ type MediaType = 'image' | 'video' | 'audio' | 'model_3d' | 'text';
 const MAX_FILE_SIZE_MB = 50;
 const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
 
+const submitCopy = {
+  ja: {
+    shelf: '本棚',
+    headerTitle: '断片を寄稿',
+    issue: '収録号',
+    open: '受付中',
+    loadingIssue: '収録号を読み込み中...',
+    fragmentType: '形式',
+    file: 'FILE',
+    text: 'TEXT',
+    dropTitle: 'ファイルをドロップ、またはタップして選択',
+    dropSub: `PNG, JPG, MP4, MP3, M4A, WAV, WEBM, GLB（最大 ${MAX_FILE_SIZE_MB}MB）`,
+    textPlaceholder: '詩、制作メモ、アイデアの断片、短いエッセイなど（白マットの1ページとして綴じられます）',
+    textHint: '白マット タイポグラフィページ',
+    coverArt: 'カバーアート',
+    ready: '設定済み',
+    optional: '任意',
+    coverDesc: 'レコードジャケットとして見開きに表示されます',
+    addJacket: 'ジャケット画像を追加',
+    title: '作品名',
+    titlePlaceholderText: '例: NIGHT NOTE #04',
+    titlePlaceholderFile: '例: PLOOT',
+    contributor: '投稿者名',
+    contributorPlaceholder: '未入力の場合は ANONYMOUS',
+    location: '拠点',
+    locationPlaceholder: '例: TOKYO, SEOUL, LONDON...',
+    caption: 'キャプション',
+    captionPlaceholder: '着想、インスパイアなど（任意）',
+    digestTitle: '7日後のダイジェスト通知',
+    digestDesc: 'リアルタイム通知はオフのまま、7日後に STARRED のまとめだけを届けます',
+    enable: '有効にする',
+    digestActive: '7日後のダイジェスト通知は有効です',
+    publishing: '公開中...',
+    publishBtn: '今週号に寄稿する',
+    agreePrefix: '寄稿により ',
+    agreeLink: '利用規約（不適切コンテンツの禁止）およびプライバシーポリシー',
+    agreeSuffix: ' に同意したものとみなされます。',
+    modalPublished: 'PUBLISHED',
+    modalTitle: '7日後に反響をまとめますか？',
+    modalDesc:
+      'リアルタイム通知は送らず、寄稿から7日後に集まった STARRED の記録だけを一度だけ静かに届けます。',
+    modalEnable: '7日後ダイジェストを有効にする',
+    modalSkip: '今はスキップ',
+    sizeError: (mb: string) =>
+      `ファイルサイズ（${mb}MB）が上限の ${MAX_FILE_SIZE_MB}MB を超えています。サイズを収めるか、圧縮してから再度選択してください。`,
+    coverTypeError: 'カバーアートには画像ファイル（PNG, JPG, WebPなど）を選択してください。',
+    coverSizeError: (mb: string) =>
+      `カバー画像サイズ（${mb}MB）が上限の ${MAX_FILE_SIZE_MB}MB を超えています。圧縮してから再度選択してください。`,
+    sizeLimitError: `ファイルサイズが上限（${MAX_FILE_SIZE_MB}MB）を超えています。サイズを収めるか、圧縮してから再度お試しください。`,
+    issueError: '収録先の号を取得できませんでした',
+    submitError: '寄稿の送信に失敗しました: ',
+    networkFallback: '通信環境をご確認ください',
+  },
+  en: {
+    shelf: 'SHELF',
+    headerTitle: 'SUBMIT FRAGMENT',
+    issue: 'ISSUE',
+    open: 'OPEN',
+    loadingIssue: 'LOADING ISSUE...',
+    fragmentType: 'FRAGMENT TYPE',
+    file: 'FILE',
+    text: 'TEXT',
+    dropTitle: 'DROP FILE OR TAP TO SELECT',
+    dropSub: `PNG, JPG, MP4, MP3, M4A, WAV, WEBM, GLB (MAX ${MAX_FILE_SIZE_MB}MB)`,
+    textPlaceholder: 'Poems, process notes, raw ideas, or short essays (framed as a white-mat page)',
+    textHint: 'WHITE MAT TYPOGRAPHY PAGE',
+    coverArt: 'COVER ART',
+    ready: 'READY',
+    optional: 'OPTIONAL',
+    coverDesc: 'Displayed as a vinyl sleeve inside the spread',
+    addJacket: 'ADD JACKET IMAGE',
+    title: 'TITLE',
+    titlePlaceholderText: 'e.g. NIGHT NOTE #04',
+    titlePlaceholderFile: 'e.g. PLOOT',
+    contributor: 'CONTRIBUTOR',
+    contributorPlaceholder: 'Defaults to ANONYMOUS',
+    location: 'LOCATION',
+    locationPlaceholder: 'e.g. TOKYO, SEOUL, LONDON...',
+    caption: 'CAPTION',
+    captionPlaceholder: 'Inspiration, context, or notes (optional)',
+    digestTitle: '7-DAY DIGEST',
+    digestDesc: 'Real-time alerts stay muted; receive a single digest of stars after 7 days',
+    enable: 'ENABLE',
+    digestActive: '7-DAY DIGEST ACTIVE',
+    publishing: 'PUBLISHING...',
+    publishBtn: 'PUBLISH TO ISSUE',
+    agreePrefix: 'By submitting, you agree to our ',
+    agreeLink: 'Terms (no inappropriate content) & Privacy Policy',
+    agreeSuffix: '.',
+    modalPublished: 'PUBLISHED',
+    modalTitle: 'Reflect on stars 7 days later?',
+    modalDesc:
+      'No real-time alerts. We will quietly deliver a single digest of the stars your fragment gathered seven days after posting.',
+    modalEnable: 'ENABLE 7-DAY DIGEST',
+    modalSkip: 'SKIP FOR NOW',
+    sizeError: (mb: string) =>
+      `File size (${mb}MB) exceeds the ${MAX_FILE_SIZE_MB}MB limit. Please compress it and try again.`,
+    coverTypeError: 'Please choose an image file (PNG, JPG, WebP, etc.) for cover art.',
+    coverSizeError: (mb: string) =>
+      `Cover image size (${mb}MB) exceeds the ${MAX_FILE_SIZE_MB}MB limit. Please compress it and try again.`,
+    sizeLimitError: `File size exceeds the ${MAX_FILE_SIZE_MB}MB limit. Please compress it and try again.`,
+    issueError: 'Could not load the current issue.',
+    submitError: 'Submission failed: ',
+    networkFallback: 'Please check your connection.',
+  },
+} as const;
+
 export default function SubmitPage() {
   const router = useRouter();
   const supabase = createClient();
+  const { lang, toggleLang } = useLanguage();
+  const c = submitCopy[lang];
 
   const [currentZine, setCurrentZine] = useState<any | null>(null);
   const [clientId, setClientId] = useState<string>('');
@@ -153,9 +263,7 @@ export default function SubmitPage() {
       setCoverFile(null);
       setCoverPreviewUrl(null);
       if (fileInputRef.current) fileInputRef.current.value = '';
-      setSizeError(
-        `ファイルサイズ（${actualMb}MB）が上限の ${MAX_FILE_SIZE_MB}MB を超えています。サイズを収めるか、圧縮してから再度選択してください。`
-      );
+      setSizeError(c.sizeError(actualMb));
       return;
     }
 
@@ -185,7 +293,7 @@ export default function SubmitPage() {
       selectedCover.type.startsWith('image/') ||
       /\.(jpg|jpeg|png|webp|gif|avif)$/i.test(selectedCover.name);
     if (!isImage) {
-      setCoverSizeError('カバーアートには画像ファイル（PNG, JPG, WebPなど）を選択してください。');
+      setCoverSizeError(c.coverTypeError);
       return;
     }
 
@@ -194,9 +302,7 @@ export default function SubmitPage() {
       setCoverFile(null);
       setCoverPreviewUrl(null);
       if (coverInputRef.current) coverInputRef.current.value = '';
-      setCoverSizeError(
-        `カバー画像サイズ（${actualMb}MB）が上限の ${MAX_FILE_SIZE_MB}MB を超えています。圧縮してから再度選択してください。`
-      );
+      setCoverSizeError(c.coverSizeError(actualMb));
       return;
     }
 
@@ -270,9 +376,7 @@ export default function SubmitPage() {
     if (entryMode === 'text' && !caption.trim()) return;
 
     if (entryMode === 'file' && file && file.size > MAX_FILE_SIZE_BYTES) {
-      setSizeError(
-        `ファイルサイズが上限の ${MAX_FILE_SIZE_MB}MB を超えています。サイズを収めるか、圧縮してから再度選択してください。`
-      );
+      setSizeError(c.sizeLimitError);
       return;
     }
 
@@ -282,7 +386,7 @@ export default function SubmitPage() {
 
     try {
       const targetZine = await ensureCurrentWeeklyZine(supabase);
-      if (!targetZine) throw new Error('収録先の号を取得できませんでした');
+      if (!targetZine) throw new Error(c.issueError);
 
       let mediaUrl: string | null = null;
       let coverUrl: string | null = null;
@@ -376,11 +480,9 @@ export default function SubmitPage() {
       console.error('Submission failed:', err);
       const msg = String(err?.message || '');
       if (msg.toLowerCase().includes('maximum allowed size') || msg.includes('413')) {
-        setSizeError(
-          `ファイルサイズが上限（${MAX_FILE_SIZE_MB}MB）を超えています。サイズを収めるか、圧縮してから再度お試しください。`
-        );
+        setSizeError(c.sizeLimitError);
       } else {
-        alert('寄稿の送信に失敗しました: ' + (msg || '通信環境をご確認ください'));
+        alert(c.submitError + (msg || c.networkFallback));
       }
       setUploading(false);
     }
@@ -415,13 +517,13 @@ export default function SubmitPage() {
 
               <div className="space-y-2">
                 <p className="text-[10px] font-mono tracking-[0.2em] text-[#FACC15] uppercase">
-                  PUBLISHED
+                  {c.modalPublished}
                 </p>
                 <h2 className="text-lg font-semibold text-zinc-100 leading-snug">
-                  7日後に反響をまとめますか？
+                  {c.modalTitle}
                 </h2>
                 <p className="text-xs text-zinc-400 leading-relaxed font-normal">
-                  リアルタイム通知は送らず、寄稿から7日後に集まった STARRED の記録だけを一度だけ静かに届けます。
+                  {c.modalDesc}
                 </p>
               </div>
 
@@ -445,7 +547,7 @@ export default function SubmitPage() {
                   className="w-full py-3.5 px-4 rounded-xl bg-[#FACC15] text-zinc-950 font-bold tracking-[0.16em] uppercase hover:brightness-105 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-[0_0_20px_rgba(250,204,21,0.35)]"
                 >
                   <Bell size={14} />
-                  <span>ENABLE 7-DAY DIGEST</span>
+                  <span>{c.modalEnable}</span>
                 </motion.button>
 
                 <button
@@ -457,7 +559,7 @@ export default function SubmitPage() {
                   }}
                   className="w-full py-2.5 px-4 rounded-xl text-zinc-500 hover:text-zinc-200 transition text-[11px] tracking-widest uppercase cursor-pointer"
                 >
-                  SKIP FOR NOW
+                  {c.modalSkip}
                 </button>
               </div>
             </motion.div>
@@ -471,11 +573,25 @@ export default function SubmitPage() {
           onClick={() => triggerPageFlipHaptic()}
           className="text-xs font-mono tracking-widest text-zinc-400 border border-transparent hover:bg-[#FACC15] hover:text-zinc-950 hover:border-[#FACC15] active:bg-[#FACC15] active:text-zinc-950 active:border-[#FACC15] active:scale-95 transition-all duration-150 flex items-center gap-1.5 py-2 px-3 rounded-lg select-none"
         >
-          <ArrowLeft size={14} /> SHELF
+          <ArrowLeft size={14} /> {c.shelf}
         </Link>
-        <span className="text-[11px] font-mono tracking-[0.2em] text-zinc-500 uppercase">
-          SUBMIT FRAGMENT
-        </span>
+
+        <div className="flex items-center gap-2.5">
+          <span className="text-[11px] font-mono tracking-[0.2em] text-zinc-500 uppercase hidden sm:inline">
+            {c.headerTitle}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              triggerPageFlipHaptic();
+              toggleLang();
+            }}
+            aria-label="言語を切り替え"
+            className="text-[10px] font-mono tracking-widest text-zinc-400 hover:text-zinc-100 border border-zinc-800 px-2.5 py-1.5 rounded-lg cursor-pointer transition-colors"
+          >
+            {lang === 'ja' ? 'EN' : 'JA'}
+          </button>
+        </div>
       </header>
 
       <div className="max-w-2xl w-full mx-auto my-8 flex-1">
@@ -483,7 +599,7 @@ export default function SubmitPage() {
           {/* 収録先の号 */}
           <div className="space-y-2">
             <label className="text-[11px] font-mono text-zinc-400 uppercase tracking-[0.18em] block">
-              ISSUE
+              {c.issue}
             </label>
             <div className="w-full bg-[#101014] border border-zinc-800 text-zinc-200 rounded-lg px-4 py-3 text-xs font-mono flex items-center justify-between">
               {currentZine ? (
@@ -497,13 +613,13 @@ export default function SubmitPage() {
                       {currentZine.currentCount ?? 0} / {MAX_POSTS_PER_ZINE}
                     </span>
                     <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-300 border border-emerald-700/50">
-                      OPEN
+                      {c.open}
                     </span>
                   </div>
                 </>
               ) : (
                 <span className="text-zinc-500 flex items-center gap-2">
-                  <Loader2 size={13} className="animate-spin" /> LOADING ISSUE...
+                  <Loader2 size={13} className="animate-spin" /> {c.loadingIssue}
                 </span>
               )}
             </div>
@@ -513,7 +629,7 @@ export default function SubmitPage() {
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <label className="text-[11px] font-mono text-zinc-400 uppercase tracking-[0.18em]">
-                FRAGMENT TYPE <span className="text-[#FACC15]">*</span>
+                {c.fragmentType} <span className="text-[#FACC15]">*</span>
               </label>
 
               <div className="inline-flex rounded-lg bg-zinc-950 border border-zinc-800 p-0.5 font-mono text-[10px]">
@@ -530,7 +646,7 @@ export default function SubmitPage() {
                       : 'text-zinc-400 hover:text-zinc-200'
                   }`}
                 >
-                  FILE
+                  {c.file}
                 </button>
                 <button
                   type="button"
@@ -546,7 +662,7 @@ export default function SubmitPage() {
                   }`}
                 >
                   <FileText size={10} />
-                  <span>TEXT</span>
+                  <span>{c.text}</span>
                 </button>
               </div>
             </div>
@@ -645,10 +761,10 @@ export default function SubmitPage() {
                       </div>
                       <div className="space-y-1 font-mono">
                         <p className="text-xs tracking-wider text-zinc-300 group-hover:text-[#FACC15] group-active:text-[#FACC15] transition-colors duration-150 uppercase">
-                          DROP FILE OR TAP TO SELECT
+                          {c.dropTitle}
                         </p>
                         <p className="text-[10px] text-zinc-500">
-                          PNG, JPG, MP4, MP3, M4A, WAV, WEBM, GLB (MAX {MAX_FILE_SIZE_MB}MB)
+                          {c.dropSub}
                         </p>
                       </div>
                     </div>
@@ -670,11 +786,11 @@ export default function SubmitPage() {
                   rows={8}
                   maxLength={2000}
                   required
-                  placeholder="詩、制作メモ、アイデアの断片、短いエッセイなど（白マットの1ページとして綴じられます）"
+                  placeholder={c.textPlaceholder}
                   className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-xl p-4 text-sm font-sans leading-relaxed placeholder:text-zinc-600 focus:outline-none focus:border-[#FACC15] transition-colors duration-150 resize-y"
                 />
                 <div className="flex justify-between text-[10px] font-mono text-zinc-600">
-                  <span>WHITE MAT TYPOGRAPHY PAGE</span>
+                  <span>{c.textHint}</span>
                   <span>{caption.length} / 2000</span>
                 </div>
               </div>
@@ -708,15 +824,15 @@ export default function SubmitPage() {
                   <div className="flex items-center justify-between">
                     <label className="text-[11px] font-mono text-zinc-300 uppercase tracking-[0.18em] flex items-center gap-1.5">
                       <ImageIcon size={13} className="text-[#FACC15]" />
-                      <span>COVER ART</span>
+                      <span>{c.coverArt}</span>
                     </label>
                     {coverPreviewUrl ? (
                       <span className="text-[10px] font-mono text-emerald-400 flex items-center gap-1">
-                        <Check size={11} /> READY
+                        <Check size={11} /> {c.ready}
                       </span>
                     ) : (
                       <span className="text-[10px] font-mono text-zinc-500 uppercase">
-                        OPTIONAL
+                        {c.optional}
                       </span>
                     )}
                   </div>
@@ -748,7 +864,7 @@ export default function SubmitPage() {
                       <div className="text-xs font-mono text-zinc-400 space-y-1">
                         <p className="text-zinc-200 truncate max-w-[240px]">{coverFile?.name}</p>
                         <p className="text-[10px] text-zinc-500">
-                          レコードジャケットとして見開きに表示されます
+                          {c.coverDesc}
                         </p>
                       </div>
                     </div>
@@ -762,7 +878,7 @@ export default function SubmitPage() {
                       className="w-full py-3.5 px-4 rounded-lg border border-dashed border-zinc-800 hover:border-[#FACC15] hover:text-[#FACC15] hover:bg-[#FACC15]/5 active:border-[#FACC15] active:bg-[#FACC15]/10 active:text-[#FACC15] active:scale-[0.985] bg-[#0f0f13] text-[11px] font-mono tracking-wider uppercase text-zinc-400 transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer select-none"
                     >
                       <ImageIcon size={14} />
-                      <span>ADD JACKET IMAGE</span>
+                      <span>{c.addJacket}</span>
                     </button>
                   )}
 
@@ -779,13 +895,13 @@ export default function SubmitPage() {
           {/* 作品名 */}
           <div className="space-y-2">
             <label className="text-[11px] font-mono text-zinc-400 uppercase tracking-[0.18em] block">
-              TITLE <span className="text-[#FACC15]">*</span>
+              {c.title} <span className="text-[#FACC15]">*</span>
             </label>
             <input
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder={entryMode === 'text' ? '例: NIGHT NOTE #04' : '例: PLOOT'}
+              placeholder={entryMode === 'text' ? c.titlePlaceholderText : c.titlePlaceholderFile}
               required
               className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-lg px-4 py-2.5 text-xs font-sans placeholder:text-zinc-600 focus:outline-none focus:border-[#FACC15] transition-colors duration-150"
             />
@@ -795,13 +911,13 @@ export default function SubmitPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <label className="text-[11px] font-mono text-zinc-400 uppercase tracking-[0.18em] block">
-                CONTRIBUTOR
+                {c.contributor}
               </label>
               <input
                 type="text"
                 value={authorName}
                 onChange={(e) => setAuthorName(e.target.value)}
-                placeholder="未入力の場合は ANONYMOUS"
+                placeholder={c.contributorPlaceholder}
                 className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-lg px-4 py-2.5 text-xs font-mono placeholder:text-zinc-600 focus:outline-none focus:border-[#FACC15] transition-colors duration-150"
               />
             </div>
@@ -809,13 +925,13 @@ export default function SubmitPage() {
             <div className="space-y-2">
               <label className="text-[11px] font-mono text-zinc-400 uppercase tracking-[0.18em] flex items-center gap-1">
                 <MapPin size={11} className="text-zinc-500" />
-                <span>LOCATION</span>
+                <span>{c.location}</span>
               </label>
               <input
                 type="text"
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
-                placeholder="例: TOKYO, SEOUL, LONDON..."
+                placeholder={c.locationPlaceholder}
                 className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-lg px-4 py-2.5 text-xs font-mono placeholder:text-zinc-600 focus:outline-none focus:border-[#FACC15] transition-colors duration-150"
               />
             </div>
@@ -825,13 +941,13 @@ export default function SubmitPage() {
           {entryMode === 'file' && (
             <div className="space-y-2">
               <label className="text-[11px] font-mono text-zinc-400 uppercase tracking-[0.18em] block">
-                CAPTION
+                {c.caption}
               </label>
               <textarea
                 value={caption}
                 onChange={(e) => setCaption(e.target.value)}
                 rows={3}
-                placeholder="着想、インスパイアなど（任意）"
+                placeholder={c.captionPlaceholder}
                 className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-lg p-3 text-xs font-sans placeholder:text-zinc-600 focus:outline-none focus:border-[#FACC15] transition-colors duration-150 resize-none"
               />
             </div>
@@ -843,10 +959,10 @@ export default function SubmitPage() {
               <div className="space-y-0.5">
                 <p className="text-[11px] font-mono tracking-wider text-zinc-200 flex items-center gap-1.5 uppercase">
                   <Bell size={12} className="text-[#FACC15]" />
-                  <span>7-DAY DIGEST</span>
+                  <span>{c.digestTitle}</span>
                 </p>
                 <p className="text-[11px] text-zinc-500 font-normal">
-                  リアルタイム通知はオフのまま、7日後に STARRED のまとめだけを届けます
+                  {c.digestDesc}
                 </p>
               </div>
               <button
@@ -855,7 +971,7 @@ export default function SubmitPage() {
                 disabled={requestingNotif}
                 className="shrink-0 px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900 text-[11px] font-mono tracking-wider uppercase text-zinc-200 hover:border-[#FACC15] hover:text-[#FACC15] active:bg-[#FACC15] active:text-zinc-950 active:scale-95 transition-all cursor-pointer select-none"
               >
-                {requestingNotif ? '...' : 'ENABLE'}
+                {requestingNotif ? '...' : c.enable}
               </button>
             </div>
           )}
@@ -863,7 +979,7 @@ export default function SubmitPage() {
           {notifStatus === 'granted' && (
             <div className="rounded-xl border border-zinc-900 bg-[#0a0a0d] px-4 py-2.5 flex items-center gap-2 text-[11px] font-mono tracking-wider text-zinc-500">
               <Check size={12} className="text-[#FACC15]" />
-              <span>7-DAY DIGEST ACTIVE</span>
+              <span>{c.digestActive}</span>
             </div>
           )}
 
@@ -876,23 +992,23 @@ export default function SubmitPage() {
             {uploading ? (
               <>
                 <Loader2 size={15} className="animate-spin" />
-                <span>PUBLISHING... {uploadProgress}%</span>
+                <span>{c.publishing} {uploadProgress}%</span>
               </>
             ) : (
-              <span>PUBLISH TO ISSUE</span>
+              <span>{c.publishBtn}</span>
             )}
           </motion.button>
 
           <p className="text-[10px] text-zinc-500 text-center font-mono leading-relaxed">
-            寄稿により{' '}
+            {c.agreePrefix}
             <Link
               href="/privacy"
               onClick={() => triggerPageFlipHaptic()}
               className="underline underline-offset-4 hover:text-[#FACC15] active:text-[#FACC15] transition-colors"
             >
-              利用規約（不適切コンテンツの禁止）およびプライバシーポリシー
-            </Link>{' '}
-            に同意したものとみなされます。
+              {c.agreeLink}
+            </Link>
+            {c.agreeSuffix}
           </p>
         </form>
       </div>

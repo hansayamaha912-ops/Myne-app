@@ -10,6 +10,7 @@ import {
   requestDigestNotificationPermission,
   triggerSuccessHaptic,
 } from '../../src/lib/native';
+import { useLanguage } from '../../src/components/LanguageProvider';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
 import {
@@ -33,6 +34,96 @@ import {
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
+const archiveCopy = {
+  ja: {
+    shelf: '本棚',
+    archive: 'アーカイブ',
+    submit: '寄稿する',
+    syncedBanner: '✓ DEVICE SYNCED — 同一アカウントのアーカイブを読み込みました',
+    close: '閉じる',
+    digestLabel: '7-DAY DIGEST',
+    newBadge: 'NEW',
+    digestTitle: '週間リフレクション',
+    digestDesc: '寄稿から7日が経過した断片に届いた STARRED の記録です。7日未満の作品は静かに熟成されます。',
+    noMatured: '熟成済みの断片はまだありません',
+    pending: '件 熟成中',
+    revealDigest: (n: number) => `ダイジェストを開く (${n})`,
+    totalStarred: '合計 STARRED',
+    fragments: '件の断片',
+    enableNotifDesc: '7日後にローカル通知で受け取る',
+    enable: '有効にする',
+    myWorks: '自分の作品',
+    starred: 'STARRED',
+    noContributions: 'まだ寄稿した作品がありません',
+    submitFirst: '最初の断片を寄稿する →',
+    hidden: '非表示',
+    daysLeft: (d: number) => `あと${d}日`,
+    openInZine: 'ZINEで開く',
+    makePublic: '公開する',
+    hide: '非表示にする',
+    delete: '削除',
+    noStarred: 'STARRED の断片はまだありません',
+    noStarredHint: 'ZINE をめくりながら気になった断片に STAR を付けてみてください',
+    unstar: 'スターを外す',
+    syncTitle: 'DEVICE SYNC & ARCHIVE KEY',
+    syncDesc:
+      'アカウント登録なしで iPhone・iPad・PC 間のデータを統一できます。SYNC LINK を別端末で開くか、キーを貼り付けて同期してください。',
+    linkCopied: 'コピー済み',
+    syncLink: 'SYNC LINK',
+    key: 'KEY',
+    restorePlaceholder: '別端末の SYNC LINK または KEY を貼り付けて統合',
+    syncBtn: 'SYNC',
+    syncInvalid: '無効なリンク・キー、または現在と同じアカウントです',
+    toggleVisibilityError: '公開状態の変更に失敗しました',
+    deleteConfirm: (title: string) => `「${title}」を完全に削除しますか？この操作は取り消せません。`,
+    deleteError: '削除に失敗しました',
+  },
+  en: {
+    shelf: 'SHELF',
+    archive: 'ARCHIVE',
+    submit: 'SUBMIT',
+    syncedBanner: '✓ DEVICE SYNCED — Loaded archive from the same account',
+    close: 'CLOSE',
+    digestLabel: '7-DAY DIGEST',
+    newBadge: 'NEW',
+    digestTitle: 'WEEKLY REFLECTION',
+    digestDesc:
+      'A record of STARRED reactions gathered by fragments 7 days after submission. Newer fragments mature quietly.',
+    noMatured: 'NO MATURED FRAGMENTS YET',
+    pending: 'PENDING',
+    revealDigest: (n: number) => `REVEAL DIGEST (${n})`,
+    totalStarred: 'TOTAL STARRED',
+    fragments: 'FRAGMENTS',
+    enableNotifDesc: 'Receive a local notification after 7 days',
+    enable: 'ENABLE',
+    myWorks: 'MY WORKS',
+    starred: 'STARRED',
+    noContributions: 'NO CONTRIBUTIONS YET',
+    submitFirst: 'SUBMIT FIRST FRAGMENT →',
+    hidden: 'HIDDEN',
+    daysLeft: (d: number) => `${d}D LEFT`,
+    openInZine: 'Open in ZINE',
+    makePublic: 'Make Public',
+    hide: 'Hide',
+    delete: 'Delete',
+    noStarred: 'NO STARRED FRAGMENTS YET',
+    noStarredHint: 'Flip through a ZINE and star fragments that resonate with you.',
+    unstar: 'Unstar',
+    syncTitle: 'DEVICE SYNC & ARCHIVE KEY',
+    syncDesc:
+      'Sync your archive across iPhone, iPad, and PC without an account. Open the SYNC LINK on another device or paste your key below.',
+    linkCopied: 'LINK COPIED',
+    syncLink: 'SYNC LINK',
+    key: 'KEY',
+    restorePlaceholder: 'Paste a SYNC LINK or KEY from another device',
+    syncBtn: 'SYNC',
+    syncInvalid: 'Invalid link/key, or same account as current device.',
+    toggleVisibilityError: 'Failed to update visibility.',
+    deleteConfirm: (title: string) => `Permanently delete "${title}"? This action cannot be undone.`,
+    deleteError: 'Failed to delete fragment.',
+  },
+} as const;
+
 function extractClientKey(rawInput: string): string {
   const trimmed = rawInput.trim();
   if (!trimmed) return '';
@@ -52,6 +143,8 @@ function ArchiveContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const supabase = createClient();
+  const { lang, toggleLang } = useLanguage();
+  const c = archiveCopy[lang];
 
   const isFromDigestNotification = searchParams.get('digest') === '1';
   const digestSectionRef = useRef<HTMLDivElement | null>(null);
@@ -69,7 +162,6 @@ function ArchiveContent() {
   const [busyPostId, setBusyPostId] = useState<string | null>(null);
   const [notifStatus, setNotifStatus] = useState<'granted' | 'denied' | 'prompt' | 'unsupported'>('unsupported');
 
-  // 端末間同期（SYNC LINK / ARCHIVE KEY）用ステート
   const [copiedMode, setCopiedMode] = useState<'link' | 'key' | null>(null);
   const [restoreInput, setRestoreInput] = useState('');
   const [restoring, setRestoring] = useState(false);
@@ -169,7 +261,6 @@ function ArchiveContent() {
     const incomingKey = searchParams.get('key')?.trim();
     let cid = localStorage.getItem('zine_client_id');
 
-    // URLに ?key= が付いていれば自動でそのアカウントに同期（iPhone ⇄ iPad 共有）
     if (incomingKey && incomingKey.length >= 8) {
       cid = incomingKey;
       localStorage.setItem('zine_client_id', cid);
@@ -251,7 +342,7 @@ function ArchiveContent() {
       );
     } catch (err) {
       console.error('Toggle visibility failed:', err);
-      alert('公開状態の変更に失敗しました');
+      alert(c.toggleVisibilityError);
     } finally {
       setBusyPostId(null);
     }
@@ -261,7 +352,7 @@ function ArchiveContent() {
     if (busyPostId) return;
     triggerPageFlipHaptic();
 
-    if (!confirm(`「${post.title}」を完全に削除しますか？この操作は取り消せません。`)) {
+    if (!confirm(c.deleteConfirm(post.title))) {
       return;
     }
 
@@ -279,7 +370,7 @@ function ArchiveContent() {
       setMyPosts((prev) => prev.filter((p) => p.id !== post.id));
     } catch (err) {
       console.error('Delete post failed:', err);
-      alert('削除に失敗しました');
+      alert(c.deleteError);
     } finally {
       setBusyPostId(null);
     }
@@ -359,33 +450,47 @@ function ArchiveContent() {
             onClick={() => triggerPageFlipHaptic()}
             className="text-xs font-mono tracking-widest text-zinc-400 bg-zinc-950/80 border border-zinc-800 hover:bg-[#FACC15] hover:text-zinc-950 hover:border-[#FACC15] active:bg-[#FACC15] active:text-zinc-950 active:border-[#FACC15] active:scale-95 transition-all duration-150 px-3.5 py-2 rounded-lg flex items-center gap-2 select-none"
           >
-            <ArrowLeft size={14} /> SHELF
+            <ArrowLeft size={14} /> {c.shelf}
           </Link>
 
-          <span className="text-[11px] font-mono tracking-[0.22em] text-zinc-400 uppercase">
-            ARCHIVE
+          <span className="text-[11px] font-mono tracking-[0.22em] text-zinc-400 uppercase hidden sm:inline">
+            {c.archive}
           </span>
 
-          <Link
-            href="/submit"
-            onClick={() => triggerPageFlipHaptic()}
-            aria-label="Submit"
-            className="w-9 h-9 rounded-lg bg-zinc-100 text-zinc-950 flex items-center justify-center hover:bg-[#FACC15] hover:shadow-[0_0_16px_rgba(250,204,21,0.45)] active:bg-[#FACC15] active:scale-90 transition-all duration-150 select-none"
-          >
-            <Plus size={17} strokeWidth={2.4} />
-          </Link>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                triggerPageFlipHaptic();
+                toggleLang();
+              }}
+              aria-label="言語を切り替え"
+              className="text-[10px] font-mono tracking-widest text-zinc-400 hover:text-zinc-100 border border-zinc-800 px-2.5 py-2 rounded-lg cursor-pointer transition-colors"
+            >
+              {lang === 'ja' ? 'EN' : 'JA'}
+            </button>
+
+            <Link
+              href="/submit"
+              onClick={() => triggerPageFlipHaptic()}
+              aria-label={c.submit}
+              className="w-9 h-9 rounded-lg bg-zinc-100 text-zinc-950 flex items-center justify-center hover:bg-[#FACC15] hover:shadow-[0_0_16px_rgba(250,204,21,0.45)] active:bg-[#FACC15] active:scale-90 transition-all duration-150 select-none"
+            >
+              <Plus size={17} strokeWidth={2.4} />
+            </Link>
+          </div>
         </header>
 
-        {/* 同期完了バナー（URL ?key= 経由や手動復元直後に表示） */}
+        {/* 同期完了バナー */}
         {syncNotice === 'synced' && (
           <div className="mt-6 rounded-xl border border-[#FACC15]/50 bg-[#FACC15]/10 px-4 py-3 text-xs font-mono text-[#FACC15] flex items-center justify-between">
-            <span>✓ DEVICE SYNCED — 同一アカウントのアーカイブを読み込みました</span>
+            <span>{c.syncedBanner}</span>
             <button
               type="button"
               onClick={() => setSyncNotice(null)}
               className="text-[10px] underline underline-offset-4 cursor-pointer"
             >
-              CLOSE
+              {c.close}
             </button>
           </div>
         )}
@@ -398,11 +503,11 @@ function ArchiveContent() {
                 <div className="flex items-center gap-2">
                   <Sparkles size={13} className="text-[#FACC15]" />
                   <span className="text-[10px] font-mono tracking-[0.2em] text-[#FACC15] uppercase">
-                    7-DAY DIGEST
+                    {c.digestLabel}
                   </span>
                   {unreadDigestPosts.length > 0 && (
                     <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-[#FACC15] text-zinc-950">
-                      NEW
+                      {c.newBadge}
                     </span>
                   )}
                 </div>
@@ -410,18 +515,18 @@ function ArchiveContent() {
                   style={{ fontFamily: 'var(--font-unbounded), sans-serif' }}
                   className="text-base sm:text-lg font-bold tracking-wide text-zinc-100 uppercase"
                 >
-                  WEEKLY REFLECTION
+                  {c.digestTitle}
                 </h2>
                 <p className="text-xs text-zinc-400 leading-relaxed font-normal">
-                  寄稿から7日が経過した断片に届いた STARRED の記録です。7日未満の作品は静かに熟成されます。
+                  {c.digestDesc}
                 </p>
               </div>
             </div>
 
             {maturedPosts.length === 0 ? (
               <div className="rounded-xl bg-zinc-950/80 border border-zinc-900 px-4 py-3.5 text-[11px] font-mono tracking-wider text-zinc-500 flex items-center justify-between uppercase">
-                <span>NO MATURED FRAGMENTS YET</span>
-                <span>{myPosts.length} PENDING</span>
+                <span>{c.noMatured}</span>
+                <span>{myPosts.length} {c.pending}</span>
               </div>
             ) : !digestRevealed && unreadDigestPosts.length > 0 ? (
               <motion.button
@@ -431,14 +536,14 @@ function ArchiveContent() {
                 className="w-full py-3.5 px-4 rounded-xl bg-[#FACC15] text-zinc-950 font-mono text-xs font-bold tracking-[0.18em] uppercase hover:brightness-105 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-[0_0_24px_rgba(250,204,21,0.35)] select-none"
               >
                 <Star size={14} className="fill-zinc-950" />
-                <span>REVEAL DIGEST ({unreadDigestPosts.length})</span>
+                <span>{c.revealDigest(unreadDigestPosts.length)}</span>
               </motion.button>
             ) : (
               <div className="space-y-3 pt-1">
                 <div className="rounded-xl bg-zinc-950 border border-zinc-800/80 p-4 flex items-center justify-between">
                   <div>
                     <p className="text-[10px] font-mono text-zinc-500 uppercase tracking-wider">
-                      TOTAL STARRED
+                      {c.totalStarred}
                     </p>
                     <p className="text-2xl font-bold text-[#FACC15] font-mono mt-0.5 flex items-center gap-2">
                       <Star size={18} className="fill-[#FACC15]" />
@@ -446,7 +551,7 @@ function ArchiveContent() {
                     </p>
                   </div>
                   <span className="text-[11px] font-mono text-zinc-400 uppercase">
-                    {maturedPosts.length} FRAGMENTS
+                    {maturedPosts.length} {c.fragments}
                   </span>
                 </div>
 
@@ -479,7 +584,7 @@ function ArchiveContent() {
               <div className="pt-2 border-t border-zinc-900 flex items-center justify-between gap-3 text-[11px] font-mono">
                 <span className="text-zinc-500 flex items-center gap-1.5">
                   <Bell size={12} className="text-zinc-400" />
-                  <span>7日後にローカル通知で受け取る</span>
+                  <span>{c.enableNotifDesc}</span>
                 </span>
                 <button
                   type="button"
@@ -494,7 +599,7 @@ function ArchiveContent() {
                   }}
                   className="px-3 py-1.5 rounded border border-zinc-700 text-zinc-300 tracking-wider uppercase hover:border-[#FACC15] hover:text-[#FACC15] active:bg-[#FACC15] active:text-zinc-950 transition cursor-pointer"
                 >
-                  ENABLE
+                  {c.enable}
                 </button>
               </div>
             )}
@@ -515,7 +620,7 @@ function ArchiveContent() {
                 : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
-            MY WORKS ({myPosts.length})
+            {c.myWorks} ({myPosts.length})
           </button>
 
           <button
@@ -530,7 +635,7 @@ function ArchiveContent() {
                 : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
-            STARRED ({starredPosts.length})
+            {c.starred} ({starredPosts.length})
           </button>
         </div>
 
@@ -544,13 +649,13 @@ function ArchiveContent() {
             myPosts.length === 0 ? (
               <div className="h-48 border border-dashed border-zinc-900 rounded-xl flex flex-col items-center justify-center text-center p-6 space-y-3 font-mono text-xs text-zinc-500">
                 <BookOpen size={22} className="opacity-40" />
-                <p className="tracking-widest uppercase">NO CONTRIBUTIONS YET</p>
+                <p className="tracking-widest uppercase">{c.noContributions}</p>
                 <Link
                   href="/submit"
                   onClick={() => triggerPageFlipHaptic()}
                   className="text-zinc-300 underline underline-offset-4 hover:text-[#FACC15] tracking-wider uppercase"
                 >
-                  SUBMIT FIRST FRAGMENT →
+                  {c.submitFirst}
                 </Link>
               </div>
             ) : (
@@ -590,7 +695,7 @@ function ArchiveContent() {
                             </h3>
                             {post.is_hidden && (
                               <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400">
-                                HIDDEN
+                                {c.hidden}
                               </span>
                             )}
                           </div>
@@ -598,7 +703,7 @@ function ArchiveContent() {
                             {post.zines?.title || 'WEEKLY ZINE'}
                             {isMatured
                               ? ` · ★ ${starCountsByPost[post.id] || 0} STARRED`
-                              : ` · ${daysLeft}D LEFT`}
+                              : ` · ${c.daysLeft(daysLeft)}`}
                           </p>
                         </div>
                       </div>
@@ -613,7 +718,7 @@ function ArchiveContent() {
                                 pageNum ? `/zine/${post.zine_id}?p=${pageNum}` : `/zine/${post.zine_id}`
                               );
                             }}
-                            title="Open in ZINE"
+                            title={c.openInZine}
                             className="p-2 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 hover:bg-[#FACC15] hover:text-zinc-950 hover:border-[#FACC15] active:scale-90 transition-all cursor-pointer"
                           >
                             <ExternalLink size={14} />
@@ -624,7 +729,7 @@ function ArchiveContent() {
                           type="button"
                           disabled={busyPostId === post.id}
                           onClick={() => handleToggleVisibility(post)}
-                          title={post.is_hidden ? 'Make Public' : 'Hide'}
+                          title={post.is_hidden ? c.makePublic : c.hide}
                           className="p-2 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 hover:border-[#FACC15] hover:text-[#FACC15] active:scale-90 transition-all cursor-pointer"
                         >
                           {post.is_hidden ? <Eye size={14} /> : <EyeOff size={14} />}
@@ -634,7 +739,7 @@ function ArchiveContent() {
                           type="button"
                           disabled={busyPostId === post.id}
                           onClick={() => handleDeletePost(post)}
-                          title="Delete"
+                          title={c.delete}
                           className="p-2 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 hover:border-rose-500 hover:text-rose-400 active:scale-90 transition-all cursor-pointer"
                         >
                           <Trash2 size={14} />
@@ -648,9 +753,9 @@ function ArchiveContent() {
           ) : starredPosts.length === 0 ? (
             <div className="h-48 border border-dashed border-zinc-900 rounded-xl flex flex-col items-center justify-center text-center p-6 space-y-2 font-mono text-xs text-zinc-500">
               <Star size={22} className="opacity-40" />
-              <p className="tracking-widest uppercase">NO STARRED FRAGMENTS YET</p>
+              <p className="tracking-widest uppercase">{c.noStarred}</p>
               <p className="text-[11px] font-sans text-zinc-600">
-                ZINE をめくりながら気になった断片に STAR を付けてみてください
+                {c.noStarredHint}
               </p>
             </div>
           ) : (
@@ -697,7 +802,7 @@ function ArchiveContent() {
                     <button
                       type="button"
                       onClick={() => handleRemoveStar(post.id)}
-                      title="Unstar"
+                      title={c.unstar}
                       className="p-2 rounded-lg bg-[#FACC15]/15 border border-[#FACC15]/40 text-[#FACC15] hover:bg-[#FACC15] hover:text-zinc-950 active:scale-90 transition-all cursor-pointer shrink-0"
                     >
                       <Star size={14} className="fill-current" />
@@ -709,20 +814,19 @@ function ArchiveContent() {
           )}
         </section>
 
-        {/* DEVICE SYNC / ARCHIVE KEY（iPhone ⇄ iPad ⇄ PC 端末間共有パネル） */}
+        {/* DEVICE SYNC / ARCHIVE KEY */}
         <section className="mt-12 pt-8 border-t border-zinc-900">
           <div className="rounded-2xl border border-zinc-900 bg-[#0b0b0f] p-5 space-y-4">
             <div className="space-y-1">
               <p className="text-[10px] font-mono tracking-[0.2em] text-zinc-400 uppercase flex items-center gap-1.5">
                 <KeyRound size={12} className="text-[#FACC15]" />
-                <span>DEVICE SYNC & ARCHIVE KEY</span>
+                <span>{c.syncTitle}</span>
               </p>
               <p className="text-xs text-zinc-500 font-normal leading-relaxed">
-                アカウント登録なしで iPhone・iPad・PC 間のデータを統一できます。SYNC LINK を別端末で開くか、キーを貼り付けて同期してください。
+                {c.syncDesc}
               </p>
             </div>
 
-            {/* 現在のキー表示 ＆ ワンタップリンク/キーコピー */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
               <div className="flex-1 bg-zinc-950 border border-zinc-800/90 rounded-lg px-3.5 py-2.5 text-[11px] font-mono text-zinc-300 truncate select-all">
                 {clientId || 'LOADING...'}
@@ -737,12 +841,12 @@ function ArchiveContent() {
                   {copiedMode === 'link' ? (
                     <>
                       <Check size={13} />
-                      <span>LINK COPIED</span>
+                      <span>{c.linkCopied}</span>
                     </>
                   ) : (
                     <>
                       <Link2 size={13} />
-                      <span>SYNC LINK</span>
+                      <span>{c.syncLink}</span>
                     </>
                   )}
                 </motion.button>
@@ -755,18 +859,17 @@ function ArchiveContent() {
                   className="px-3 py-2.5 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] font-mono tracking-wider uppercase text-zinc-400 hover:border-[#FACC15] hover:text-[#FACC15] active:scale-95 transition-all duration-150 flex items-center justify-center gap-1.5 cursor-pointer select-none"
                 >
                   {copiedMode === 'key' ? <Check size={13} /> : <Copy size={13} />}
-                  <span>KEY</span>
+                  <span>{c.key}</span>
                 </motion.button>
               </div>
             </div>
 
-            {/* 別端末からの復元フォーム（URLでもキー文字列でもOK） */}
             <form onSubmit={handleRestoreArchiveKey} className="flex items-center gap-2 pt-1">
               <input
                 type="text"
                 value={restoreInput}
                 onChange={(e) => setRestoreInput(e.target.value)}
-                placeholder="別端末の SYNC LINK または KEY を貼り付けて統合"
+                placeholder={c.restorePlaceholder}
                 className="flex-1 bg-zinc-950 border border-zinc-800/90 rounded-lg px-3.5 py-2.5 text-xs font-mono text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-[#FACC15] transition-colors"
               />
               <motion.button
@@ -780,7 +883,7 @@ function ArchiveContent() {
                 ) : (
                   <>
                     <RotateCcw size={12} />
-                    <span>SYNC</span>
+                    <span>{c.syncBtn}</span>
                   </>
                 )}
               </motion.button>
@@ -788,7 +891,7 @@ function ArchiveContent() {
 
             {syncNotice === 'invalid' && (
               <p className="text-[11px] font-mono text-rose-400 tracking-wider">
-                無効なリンク・キー、または現在と同じアカウントです
+                {c.syncInvalid}
               </p>
             )}
           </div>
