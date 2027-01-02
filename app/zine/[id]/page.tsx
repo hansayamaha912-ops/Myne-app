@@ -25,6 +25,14 @@ import {
   X,
 } from 'lucide-react';
 
+// 秒数を 0:00 形式にフォーマット
+function formatTime(sec: number) {
+  if (!isFinite(sec) || sec < 0) return '0:00';
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${m}:${s.toString().padStart(2, '0')}`;
+}
+
 // 3D Model Viewer
 function ModelViewerComponent({ src }: { src: string }) {
   const { t } = useLanguage();
@@ -67,12 +75,14 @@ function ModelViewerComponent({ src }: { src: string }) {
   );
 }
 
-// オーディオプレイヤー
+// オーディオプレイヤー（シークバー＆秒数表示付き）
 function AudioPlayerComponent({ src, coverUrl }: { src: string; coverUrl?: string | null }) {
   const { t } = useLanguage();
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [progress, setProgress] = useState(0);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [isSeeking, setIsSeeking] = useState(false);
 
   const togglePlay = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -86,15 +96,27 @@ function AudioPlayerComponent({ src, coverUrl }: { src: string; coverUrl?: strin
     setIsPlaying(!isPlaying);
   };
 
-  const handleTimeUpdate = () => {
+  const handleLoadedMetadata = () => {
     if (!audioRef.current) return;
-    const p = (audioRef.current.currentTime / audioRef.current.duration) * 100;
-    setProgress(p || 0);
+    setDuration(audioRef.current.duration || 0);
+  };
+
+  const handleTimeUpdate = () => {
+    if (!audioRef.current || isSeeking) return;
+    setCurrentTime(audioRef.current.currentTime || 0);
   };
 
   const handleEnded = () => {
     setIsPlaying(false);
-    setProgress(0);
+    setCurrentTime(0);
+  };
+
+  const handleSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const nextTime = Number(e.target.value);
+    setCurrentTime(nextTime);
+    if (audioRef.current) {
+      audioRef.current.currentTime = nextTime;
+    }
   };
 
   return (
@@ -102,6 +124,8 @@ function AudioPlayerComponent({ src, coverUrl }: { src: string; coverUrl?: strin
       <audio
         ref={audioRef}
         src={src}
+        preload="metadata"
+        onLoadedMetadata={handleLoadedMetadata}
         onTimeUpdate={handleTimeUpdate}
         onEnded={handleEnded}
       />
@@ -176,15 +200,138 @@ function AudioPlayerComponent({ src, coverUrl }: { src: string; coverUrl?: strin
         </div>
       )}
 
-      <div className="w-44 md:w-56 mt-6 space-y-1.5 text-center pointer-events-none">
-        <div className="w-full bg-zinc-200 h-1 rounded-full overflow-hidden">
-          <div
-            className="bg-zinc-900 h-full rounded-full transition-all duration-150"
-            style={{ width: `${progress}%` }}
-          />
+      {/* クリック＆ドラッグ操作できるシークバー ＋ 秒数表示 */}
+      <div
+        className="w-48 md:w-60 mt-6 space-y-1.5 text-center"
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <input
+          type="range"
+          min={0}
+          max={duration || 0}
+          step={0.1}
+          value={Math.min(currentTime, duration || 0)}
+          onChange={handleSeek}
+          onPointerDown={() => setIsSeeking(true)}
+          onPointerUp={() => setIsSeeking(false)}
+          onPointerCancel={() => setIsSeeking(false)}
+          aria-label="Audio progress"
+          className="w-full h-1.5 bg-zinc-200 rounded-full appearance-none cursor-pointer accent-zinc-900"
+        />
+        <div className="flex items-center justify-between text-[10px] font-mono text-zinc-500 tabular-nums">
+          <span>{formatTime(currentTime)}</span>
+          <span className="tracking-widest text-[9px]">
+            {isPlaying ? t.playingAudio : t.tapToListen}
+          </span>
+          <span>{formatTime(duration)}</span>
         </div>
-        <span className="text-[10px] font-mono text-zinc-500 tracking-widest block">
-          {isPlaying ? t.playingAudio : t.tapToListen}
+      </div>
+    </div>
+  );
+}
+
+// 動画プレイヤー（カスタムシークバー＆秒数表示付き）
+function VideoPlayerComponent({
+  src,
+  onDoubleTapLike,
+}: {
+  src: string;
+  onDoubleTapLike: () => void;
+}) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [isSeeking, setIsSeeking] = useState(false);
+
+  const togglePlay = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    triggerPageFlipHaptic();
+    if (!videoRef.current) return;
+    if (isPlaying) {
+      videoRef.current.pause();
+    } else {
+      videoRef.current.play();
+    }
+    setIsPlaying(!isPlaying);
+  };
+
+  const handleSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const nextTime = Number(e.target.value);
+    setCurrentTime(nextTime);
+    if (videoRef.current) {
+      videoRef.current.currentTime = nextTime;
+    }
+  };
+
+  return (
+    <div className="w-full h-full flex flex-col items-center justify-center gap-2.5 overflow-hidden rounded bg-[#ffffff]">
+      <div className="relative flex-1 w-full min-h-0 flex items-center justify-center">
+        <video
+          ref={videoRef}
+          src={src}
+          playsInline
+          preload="metadata"
+          onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
+          onTimeUpdate={(e) => {
+            if (!isSeeking) setCurrentTime(e.currentTarget.currentTime || 0);
+          }}
+          onPlay={() => setIsPlaying(true)}
+          onPause={() => setIsPlaying(false)}
+          onEnded={() => {
+            setIsPlaying(false);
+            setCurrentTime(0);
+          }}
+          onClick={togglePlay}
+          onDoubleClick={(e) => {
+            e.stopPropagation();
+            onDoubleTapLike();
+          }}
+          className="max-h-full max-w-full rounded-[2px] shadow-[0_4px_16px_rgba(0,0,0,0.12)] bg-black cursor-pointer"
+        />
+
+        {!isPlaying && (
+          <button
+            type="button"
+            onClick={togglePlay}
+            className="absolute w-12 h-12 rounded-full bg-zinc-950/85 text-white hover:bg-[#FACC15] hover:text-zinc-950 active:scale-90 transition-all duration-150 flex items-center justify-center shadow-xl backdrop-blur-sm cursor-pointer"
+          >
+            <Play size={18} className="translate-x-0.5" />
+          </button>
+        )}
+      </div>
+
+      {/* 下部シークバー */}
+      <div
+        className="w-full px-2 pb-1 flex items-center gap-2.5 select-none"
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          onClick={togglePlay}
+          className="w-6 h-6 rounded-full bg-zinc-900 text-white hover:bg-[#FACC15] hover:text-zinc-950 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+        >
+          {isPlaying ? <Pause size={11} /> : <Play size={11} className="translate-x-0.5" />}
+        </button>
+
+        <input
+          type="range"
+          min={0}
+          max={duration || 0}
+          step={0.1}
+          value={Math.min(currentTime, duration || 0)}
+          onChange={handleSeek}
+          onPointerDown={() => setIsSeeking(true)}
+          onPointerUp={() => setIsSeeking(false)}
+          onPointerCancel={() => setIsSeeking(false)}
+          aria-label="Video progress"
+          className="flex-1 h-1.5 bg-zinc-200 rounded-full appearance-none cursor-pointer accent-zinc-900"
+        />
+
+        <span className="text-[10px] font-mono text-zinc-500 tabular-nums shrink-0">
+          {formatTime(currentTime)} / {formatTime(duration)}
         </span>
       </div>
     </div>
@@ -386,10 +533,8 @@ function ZineViewerContent() {
   const [showStarAnim, setShowStarAnim] = useState(false);
   const lastTapRef = useRef<number>(0);
 
-  // キャプション全文シート用ステート
   const [showCaptionSheet, setShowCaptionSheet] = useState(false);
 
-  // シェアモーダル用ステート
   const [showShareModal, setShowShareModal] = useState(false);
   const [storyPreviewUrl, setStoryPreviewUrl] = useState<string | null>(null);
   const [storyBlob, setStoryBlob] = useState<Blob | null>(null);
@@ -405,7 +550,6 @@ function ZineViewerContent() {
     setClientId(storedId);
   }, []);
 
-  // ページが切り替わったらキャプション全文シートを閉じる
   useEffect(() => {
     setShowCaptionSheet(false);
   }, [currentIndex]);
@@ -426,7 +570,6 @@ function ZineViewerContent() {
           .eq('is_hidden', false)
           .order('created_at', { ascending: true });
 
-        // この端末で非表示（ブロック）にした作品・作者を除外
         const hiddenPostIds: string[] = JSON.parse(localStorage.getItem('myne_hidden_posts') || '[]');
         const blockedAuthors: string[] = JSON.parse(localStorage.getItem('myne_blocked_authors') || '[]');
 
@@ -594,7 +737,6 @@ function ZineViewerContent() {
     }
   };
 
-  // この端末から即座に作品を非表示（ブロック）にする
   const handleHidePostLocally = () => {
     if (!currentPost) return;
     triggerPageFlipHaptic();
@@ -649,7 +791,6 @@ function ZineViewerContent() {
     try {
       setReportedPosts((prev) => ({ ...prev, [postId]: true }));
 
-      // 通報したユーザーの端末からも即座に非表示にする
       const hiddenPostIds: string[] = JSON.parse(localStorage.getItem('myne_hidden_posts') || '[]');
       if (!hiddenPostIds.includes(postId)) {
         hiddenPostIds.push(postId);
@@ -885,18 +1026,10 @@ function ZineViewerContent() {
                   )}
 
                   {currentPost.media_type === 'video' && (
-                    <div className="w-full h-full flex items-center justify-center overflow-hidden rounded bg-[#ffffff]">
-                      <video
-                        src={currentPost.media_url}
-                        controls
-                        playsInline
-                        onDoubleClick={(e) => {
-                          e.stopPropagation();
-                          toggleLike();
-                        }}
-                        className="max-h-full max-w-full rounded-[2px] shadow-[0_4px_16px_rgba(0,0,0,0.12)] bg-black"
-                      />
-                    </div>
+                    <VideoPlayerComponent
+                      src={currentPost.media_url}
+                      onDoubleTapLike={toggleLike}
+                    />
                   )}
 
                   {currentPost.media_type === 'audio' && (
@@ -1055,7 +1188,7 @@ function ZineViewerContent() {
                   </div>
                 </div>
 
-                {/* キャプション全文オーバーレイシート（案1） */}
+                {/* キャプション全文オーバーレイシート */}
                 <AnimatePresence>
                   {showCaptionSheet && currentPost.caption && currentPost.media_type !== 'text' && (
                     <motion.div
