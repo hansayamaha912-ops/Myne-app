@@ -20,6 +20,7 @@ import {
   Loader2,
   Image as ImageIcon,
   Music,
+  Film,
   Box,
   X,
   Check,
@@ -29,13 +30,25 @@ import {
   BellRing,
   AlertCircle,
   FileText,
+  Layers,
 } from 'lucide-react';
 import Link from 'next/link';
 
 type MediaType = 'image' | 'video' | 'audio' | 'model_3d' | 'text';
+type EntryMode = 'file' | 'batch' | 'text';
+
+type BatchItem = {
+  id: string;
+  file: File;
+  mediaType: MediaType;
+  previewUrl: string | null;
+  title: string;
+  caption: string;
+};
 
 const MAX_FILE_SIZE_MB = 50;
 const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
+const MAX_BATCH_FILES = 20;
 
 const submitCopy = {
   ja: {
@@ -46,9 +59,23 @@ const submitCopy = {
     loadingIssue: '収録号を読み込み中...',
     fragmentType: '形式',
     file: 'FILE',
+    batch: 'BATCH',
     text: 'TEXT',
     dropTitle: 'ファイルをドロップ、またはタップして選択',
-    dropSub: `PNG, JPG, MP4, MP3, M4A, WAV, WEBM, GLB（最大 ${MAX_FILE_SIZE_MB}MB）`,
+    batchDropTitle: '複数ファイルをドロップ、またはまとめて選択',
+    dropSub: `PNG, JPG, GIF, MP4, MP3, M4A, WAV, WEBM, GLB（最大 ${MAX_FILE_SIZE_MB}MB）`,
+    batchDropSub: `1度に最大 ${MAX_BATCH_FILES} ファイルまで（1ファイル最大 ${MAX_FILE_SIZE_MB}MB）`,
+    batchRemaining: (n: number) => `今週号の残り枠: あと ${n} 件`,
+    batchAddMore: 'さらに追加',
+    batchClearAll: 'すべてクリア',
+    batchTitlePlaceholder: '作品タイトル',
+    batchCaptionPlaceholder: 'キャプション（任意）',
+    batchSkippedSize: (count: number) =>
+      `${count} 件のファイルが上限（${MAX_FILE_SIZE_MB}MB）を超えているためスキップされました。`,
+    batchLimitReached: (max: number) => `一度に追加できるのは最大 ${max} 件までです。`,
+    batchPublishing: (done: number, total: number) => `アップロード中 (${done} / ${total})...`,
+    batchPublishBtn: (count: number) => `${count} 件をまとめて寄稿する`,
+    batchFullError: '今週号はすでに満杯です。来週号の公開をお待ちください。',
     textPlaceholder: '詩、制作メモ、アイデアの断片、短いエッセイなど（白マットの1ページとして綴じられます）',
     textHint: '白マット タイポグラフィページ',
     coverArt: 'カバーアート',
@@ -98,9 +125,23 @@ const submitCopy = {
     loadingIssue: 'LOADING ISSUE...',
     fragmentType: 'FRAGMENT TYPE',
     file: 'FILE',
+    batch: 'BATCH',
     text: 'TEXT',
     dropTitle: 'DROP FILE OR TAP TO SELECT',
-    dropSub: `PNG, JPG, MP4, MP3, M4A, WAV, WEBM, GLB (MAX ${MAX_FILE_SIZE_MB}MB)`,
+    batchDropTitle: 'DROP MULTIPLE FILES OR SELECT BATCH',
+    dropSub: `PNG, JPG, GIF, MP4, MP3, M4A, WAV, WEBM, GLB (MAX ${MAX_FILE_SIZE_MB}MB)`,
+    batchDropSub: `Up to ${MAX_BATCH_FILES} files at once (max ${MAX_FILE_SIZE_MB}MB each)`,
+    batchRemaining: (n: number) => `Slots left in this issue: ${n}`,
+    batchAddMore: 'ADD MORE',
+    batchClearAll: 'CLEAR ALL',
+    batchTitlePlaceholder: 'Fragment title',
+    batchCaptionPlaceholder: 'Caption (optional)',
+    batchSkippedSize: (count: number) =>
+      `${count} file(s) exceeded the ${MAX_FILE_SIZE_MB}MB limit and were skipped.`,
+    batchLimitReached: (max: number) => `You can add up to ${max} files per batch.`,
+    batchPublishing: (done: number, total: number) => `UPLOADING (${done} / ${total})...`,
+    batchPublishBtn: (count: number) => `PUBLISH ${count} FRAGMENTS`,
+    batchFullError: 'This issue is already full. Please wait for the next weekly issue.',
     textPlaceholder: 'Poems, process notes, raw ideas, or short essays (framed as a white-mat page)',
     textHint: 'WHITE MAT TYPOGRAPHY PAGE',
     coverArt: 'COVER ART',
@@ -162,11 +203,16 @@ export default function SubmitPage() {
   const [authorHistory, setAuthorHistory] = useState<string[]>([]);
   const [locationHistory, setLocationHistory] = useState<string[]>([]);
 
-  const [entryMode, setEntryMode] = useState<'file' | 'text'>('file');
+  const [entryMode, setEntryMode] = useState<EntryMode>('file');
   const [file, setFile] = useState<File | null>(null);
   const [mediaType, setMediaType] = useState<MediaType>('image');
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [sizeError, setSizeError] = useState<string | null>(null);
+
+  // 一括投稿用ステート
+  const [batchItems, setBatchItems] = useState<BatchItem[]>([]);
+  const [batchNotice, setBatchNotice] = useState<string | null>(null);
+  const [batchProgress, setBatchProgress] = useState<{ done: number; total: number } | null>(null);
 
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [coverPreviewUrl, setCoverPreviewUrl] = useState<string | null>(null);
@@ -182,6 +228,7 @@ export default function SubmitPage() {
   const [postCompletePrompt, setPostCompletePrompt] = useState<{ zineId: string; postTitle: string } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const batchInputRef = useRef<HTMLInputElement>(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -200,7 +247,6 @@ export default function SubmitPage() {
     };
     initCurrentIssue();
 
-    // 入力履歴を取得（よく使う順）
     const fetchInputHistory = async () => {
       try {
         const { data } = await supabase
@@ -320,6 +366,76 @@ export default function SubmitPage() {
     }
   };
 
+  const handleBatchFilesProcess = async (fileList: FileList | File[]) => {
+    setBatchNotice(null);
+    const incoming = Array.from(fileList);
+    if (incoming.length === 0) return;
+
+    const remainingCapacity = Math.max(0, MAX_BATCH_FILES - batchItems.length);
+    if (remainingCapacity === 0) {
+      setBatchNotice(c.batchLimitReached(MAX_BATCH_FILES));
+      return;
+    }
+
+    const candidates = incoming.slice(0, remainingCapacity);
+    let skippedSizeCount = 0;
+    const newItems: BatchItem[] = [];
+
+    for (const f of candidates) {
+      if (f.size > MAX_FILE_SIZE_BYTES) {
+        skippedSizeCount += 1;
+        continue;
+      }
+      const detectedType = await detectMediaType(f);
+      const baseTitle = f.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim();
+      newItems.push({
+        id: `${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
+        file: f,
+        mediaType: detectedType,
+        previewUrl:
+          detectedType === 'image' || detectedType === 'video' ? URL.createObjectURL(f) : null,
+        title: baseTitle || 'UNTITLED',
+        caption: '',
+      });
+    }
+
+    if (newItems.length > 0) {
+      triggerPageFlipHaptic();
+      setBatchItems((prev) => [...prev, ...newItems]);
+    }
+
+    if (skippedSizeCount > 0) {
+      setBatchNotice(c.batchSkippedSize(skippedSizeCount));
+    } else if (incoming.length > remainingCapacity) {
+      setBatchNotice(c.batchLimitReached(MAX_BATCH_FILES));
+    }
+
+    if (batchInputRef.current) batchInputRef.current.value = '';
+  };
+
+  const updateBatchItem = (id: string, patch: Partial<Pick<BatchItem, 'title' | 'caption'>>) => {
+    setBatchItems((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+  };
+
+  const removeBatchItem = (id: string) => {
+    triggerPageFlipHaptic();
+    setBatchItems((prev) => {
+      const target = prev.find((i) => i.id === id);
+      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((i) => i.id !== id);
+    });
+  };
+
+  const clearAllBatchItems = () => {
+    triggerPageFlipHaptic();
+    batchItems.forEach((item) => {
+      if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+    });
+    setBatchItems([]);
+    setBatchNotice(null);
+    if (batchInputRef.current) batchInputRef.current.value = '';
+  };
+
   const handleCoverProcess = (selectedCover: File) => {
     setCoverSizeError(null);
 
@@ -358,13 +474,23 @@ export default function SubmitPage() {
     e.preventDefault();
     setIsDragging(false);
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      handleFileProcess(e.dataTransfer.files[0]);
+      if (entryMode === 'batch') {
+        handleBatchFilesProcess(e.dataTransfer.files);
+      } else {
+        handleFileProcess(e.dataTransfer.files[0]);
+      }
     }
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
       handleFileProcess(e.target.files[0]);
+    }
+  };
+
+  const handleBatchInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      handleBatchFilesProcess(e.target.files);
     }
   };
 
@@ -403,8 +529,119 @@ export default function SubmitPage() {
     if (coverInputRef.current) coverInputRef.current.value = '';
   };
 
+  const saveHistoryIfNeeded = async (trimmedAuthor: string, formattedLocation: string | null) => {
+    try {
+      if (trimmedAuthor && trimmedAuthor.toUpperCase() !== 'ANONYMOUS') {
+        await supabase.rpc('upsert_input_history', {
+          p_field_type: 'author_name',
+          p_value: trimmedAuthor,
+        });
+      }
+      if (formattedLocation) {
+        await supabase.rpc('upsert_input_history', {
+          p_field_type: 'location',
+          p_value: formattedLocation,
+        });
+      }
+    } catch (historyErr) {
+      console.error('History upsert skipped:', historyErr);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!currentZine || uploading) return;
+
+    const trimmedAuthor = authorName.trim();
+    const formattedLocation = location.trim() ? location.trim().toUpperCase() : null;
+
+    // --- 一括投稿（BATCH） ---
+    if (entryMode === 'batch') {
+      if (batchItems.length === 0) return;
+
+      triggerStarHaptic();
+      setUploading(true);
+      setBatchNotice(null);
+
+      try {
+        const targetZine = await ensureCurrentWeeklyZine(supabase);
+        if (!targetZine) throw new Error(c.issueError);
+
+        const remainingSlots = Math.max(0, MAX_POSTS_PER_ZINE - (targetZine.currentCount ?? 0));
+        if (remainingSlots === 0) {
+          setBatchNotice(c.batchFullError);
+          setUploading(false);
+          return;
+        }
+
+        const targets = batchItems.slice(0, remainingSlots);
+        setBatchProgress({ done: 0, total: targets.length });
+
+        const rowsToInsert: any[] = [];
+        for (let i = 0; i < targets.length; i++) {
+          const item = targets[i];
+          const fileExt = item.file.name.split('.').pop() || 'bin';
+          const cleanFileName = `${Date.now()}_${i}_${Math.random().toString(36).substring(2, 8)}.${fileExt}`;
+          const filePath = `contributions/${cleanFileName}`;
+
+          const { error: uploadError } = await supabase.storage
+            .from('zine-media')
+            .upload(filePath, item.file, {
+              cacheControl: '3600',
+              upsert: false,
+            });
+
+          if (uploadError) throw uploadError;
+
+          const { data: publicUrlData } = supabase.storage
+            .from('zine-media')
+            .getPublicUrl(filePath);
+
+          rowsToInsert.push({
+            zine_id: targetZine.id,
+            title: item.title.trim() || 'UNTITLED',
+            author_name: trimmedAuthor || 'ANONYMOUS',
+            location: formattedLocation,
+            caption: item.caption.trim() || null,
+            media_type: item.mediaType,
+            media_url: publicUrlData.publicUrl,
+            cover_url: null,
+            client_id: clientId,
+            is_hidden: false,
+          });
+
+          setBatchProgress({ done: i + 1, total: targets.length });
+        }
+
+        const { error: insertErr } = await supabase.from('posts').insert(rowsToInsert);
+        if (insertErr) throw insertErr;
+
+        await saveHistoryIfNeeded(trimmedAuthor, formattedLocation);
+        triggerSuccessHaptic();
+
+        const currentPerm = await getDigestNotificationStatus();
+        const hasPromptedBefore = localStorage.getItem('myne_notif_prompted') === 'true';
+
+        if (currentPerm === 'granted') {
+          await scheduleWeeklyDigestNotification(rowsToInsert[0].title);
+          setTimeout(() => router.push(`/zine/${targetZine.id}`), 550);
+        } else if (currentPerm === 'prompt' && !hasPromptedBefore) {
+          setUploading(false);
+          setBatchProgress(null);
+          setPostCompletePrompt({ zineId: targetZine.id, postTitle: rowsToInsert[0].title });
+        } else {
+          setTimeout(() => router.push(`/zine/${targetZine.id}`), 550);
+        }
+      } catch (err: any) {
+        console.error('Batch submission failed:', err);
+        alert(c.submitError + (err?.message || c.networkFallback));
+        setUploading(false);
+        setBatchProgress(null);
+      }
+      return;
+    }
+
+    // --- 通常投稿（FILE / TEXT） ---
     if (!title.trim()) return;
     if (entryMode === 'file' && !file) return;
     if (entryMode === 'text' && !caption.trim()) return;
@@ -474,9 +711,6 @@ export default function SubmitPage() {
       setUploadProgress(80);
 
       const trimmedTitle = title.trim();
-      const trimmedAuthor = authorName.trim();
-      const formattedLocation = location.trim() ? location.trim().toUpperCase() : null;
-
       const { error: postError } = await supabase.from('posts').insert([
         {
           zine_id: targetZine.id,
@@ -494,23 +728,7 @@ export default function SubmitPage() {
 
       if (postError) throw postError;
 
-      // 入力履歴を自動保存（ANONYMOUS以外）
-      try {
-        if (trimmedAuthor && trimmedAuthor.toUpperCase() !== 'ANONYMOUS') {
-          await supabase.rpc('upsert_input_history', {
-            p_field_type: 'author_name',
-            p_value: trimmedAuthor,
-          });
-        }
-        if (formattedLocation) {
-          await supabase.rpc('upsert_input_history', {
-            p_field_type: 'location',
-            p_value: formattedLocation,
-          });
-        }
-      } catch (historyErr) {
-        console.error('History upsert skipped:', historyErr);
-      }
+      await saveHistoryIfNeeded(trimmedAuthor, formattedLocation);
 
       setUploadProgress(100);
       triggerSuccessHaptic();
@@ -543,11 +761,17 @@ export default function SubmitPage() {
     }
   };
 
+  const remainingSlots = currentZine
+    ? Math.max(0, MAX_POSTS_PER_ZINE - (currentZine.currentCount ?? 0))
+    : MAX_POSTS_PER_ZINE;
+
   const isSubmitReady =
-    Boolean(title.trim()) &&
     Boolean(currentZine) &&
     !uploading &&
-    (entryMode === 'text' ? Boolean(caption.trim()) : Boolean(file) && !sizeError);
+    (entryMode === 'batch'
+      ? batchItems.length > 0 && remainingSlots > 0
+      : Boolean(title.trim()) &&
+        (entryMode === 'text' ? Boolean(caption.trim()) : Boolean(file) && !sizeError));
 
   return (
     <main className="min-h-screen bg-[#060608] text-zinc-100 flex flex-col justify-between px-6 md:px-12 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] md:py-12 relative selection:bg-zinc-800">
@@ -680,9 +904,9 @@ export default function SubmitPage() {
             </div>
           </div>
 
-          {/* 形式切り替え：FILE / TEXT */}
+          {/* 形式切り替え：FILE / BATCH / TEXT */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <label className="text-[11px] font-mono text-zinc-400 uppercase tracking-[0.18em]">
                 {c.fragmentType} <span className="text-[#FACC15]">*</span>
               </label>
@@ -707,6 +931,22 @@ export default function SubmitPage() {
                   type="button"
                   onClick={() => {
                     triggerPageFlipHaptic();
+                    setEntryMode('batch');
+                    setSizeError(null);
+                  }}
+                  className={`px-3 py-1 rounded-md tracking-wider uppercase transition-all cursor-pointer select-none flex items-center gap-1 ${
+                    entryMode === 'batch'
+                      ? 'bg-[#FACC15] text-zinc-950 font-bold'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  <Layers size={10} />
+                  <span>{c.batch}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerPageFlipHaptic();
                     setEntryMode('text');
                     setSizeError(null);
                   }}
@@ -722,7 +962,7 @@ export default function SubmitPage() {
               </div>
             </div>
 
-            {entryMode === 'file' ? (
+            {entryMode === 'file' && (
               <>
                 <div
                   onDragOver={handleDragOver}
@@ -833,7 +1073,117 @@ export default function SubmitPage() {
                   </div>
                 )}
               </>
-            ) : (
+            )}
+
+            {entryMode === 'batch' && (
+              <div className="space-y-3">
+                <input
+                  ref={batchInputRef}
+                  type="file"
+                  multiple
+                  accept="image/*,video/mp4,video/webm,audio/mp3,audio/wav,audio/m4a,audio/mpeg,audio/x-m4a,audio/webm,.webm,.ogg,.glb,.gltf"
+                  onChange={handleBatchInputChange}
+                  className="hidden"
+                />
+
+                <div
+                  onDragOver={handleDragOver}
+                  onDragLeave={handleDragLeave}
+                  onDrop={handleDrop}
+                  onClick={() => {
+                    triggerPageFlipHaptic();
+                    batchInputRef.current?.click();
+                  }}
+                  className={`group border-2 border-dashed rounded-xl p-6 text-center flex flex-col items-center justify-center transition-all duration-150 cursor-pointer select-none ${
+                    batchItems.length > 0 ? 'min-h-[110px]' : 'min-h-[190px]'
+                  } ${
+                    isDragging
+                      ? 'border-[#FACC15] bg-[#FACC15]/10'
+                      : 'border-zinc-800 bg-[#0c0c0f] hover:border-[#FACC15] hover:bg-[#FACC15]/5'
+                  }`}
+                >
+                  <div className="w-10 h-10 rounded-full bg-zinc-900 border border-zinc-800 flex items-center justify-center mb-2 text-zinc-400 group-hover:bg-[#FACC15] group-hover:text-zinc-950 group-hover:border-[#FACC15] transition-colors">
+                    <Layers size={18} />
+                  </div>
+                  <p className="text-xs font-mono tracking-wider text-zinc-300 group-hover:text-[#FACC15] uppercase">
+                    {batchItems.length > 0 ? c.batchAddMore : c.batchDropTitle}
+                  </p>
+                  <p className="text-[10px] font-mono text-zinc-500 mt-1">
+                    {c.batchDropSub} · {c.batchRemaining(remainingSlots)}
+                  </p>
+                </div>
+
+                {batchNotice && (
+                  <div className="rounded-xl border border-amber-500/40 bg-amber-950/30 px-4 py-2.5 text-xs text-amber-200 flex items-center gap-2">
+                    <AlertCircle size={14} className="text-amber-400 shrink-0" />
+                    <span>{batchNotice}</span>
+                  </div>
+                )}
+
+                {batchItems.length > 0 && (
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between text-[10px] font-mono text-zinc-500 px-1">
+                      <span>{batchItems.length} / {MAX_BATCH_FILES} FILES</span>
+                      <button
+                        type="button"
+                        onClick={clearAllBatchItems}
+                        className="text-zinc-400 hover:text-rose-400 underline underline-offset-4 cursor-pointer"
+                      >
+                        {c.batchClearAll}
+                      </button>
+                    </div>
+
+                    <div className="space-y-2 max-h-[360px] overflow-y-auto pr-1">
+                      {batchItems.map((item) => (
+                        <div
+                          key={item.id}
+                          className="rounded-xl border border-zinc-800 bg-[#0d0d11] p-3 flex items-start gap-3"
+                        >
+                          <div className="w-16 h-16 rounded-lg bg-zinc-950 border border-zinc-800 overflow-hidden shrink-0 flex items-center justify-center">
+                            {item.mediaType === 'image' && item.previewUrl ? (
+                              <img src={item.previewUrl} alt="" className="w-full h-full object-cover" />
+                            ) : item.mediaType === 'video' ? (
+                              <Film size={20} className="text-zinc-400" />
+                            ) : item.mediaType === 'audio' ? (
+                              <Music size={20} className="text-[#FACC15]" />
+                            ) : (
+                              <Box size={20} className="text-cyan-400" />
+                            )}
+                          </div>
+
+                          <div className="flex-1 min-w-0 space-y-1.5">
+                            <input
+                              type="text"
+                              value={item.title}
+                              onChange={(e) => updateBatchItem(item.id, { title: e.target.value })}
+                              placeholder={c.batchTitlePlaceholder}
+                              className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-[#FACC15]"
+                            />
+                            <input
+                              type="text"
+                              value={item.caption}
+                              onChange={(e) => updateBatchItem(item.id, { caption: e.target.value })}
+                              placeholder={c.batchCaptionPlaceholder}
+                              className="w-full bg-zinc-950/60 border border-zinc-800/70 rounded-md px-2.5 py-1 text-[11px] text-zinc-300 placeholder:text-zinc-600 focus:outline-none focus:border-[#FACC15]"
+                            />
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => removeBatchItem(item.id)}
+                            className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 hover:bg-rose-500/20 hover:text-rose-400 hover:border-rose-500/40 cursor-pointer shrink-0"
+                          >
+                            <X size={13} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {entryMode === 'text' && (
               <div className="space-y-2">
                 <textarea
                   value={caption}
@@ -852,7 +1202,7 @@ export default function SubmitPage() {
             )}
           </div>
 
-          {/* オーディオ用カバーアート */}
+          {/* オーディオ用カバーアート（FILEモード時のみ） */}
           <AnimatePresence>
             {entryMode === 'file' && file && mediaType === 'audio' && (
               <motion.div
@@ -918,9 +1268,7 @@ export default function SubmitPage() {
                       </div>
                       <div className="text-xs font-mono text-zinc-400 space-y-1">
                         <p className="text-zinc-200 truncate max-w-[240px]">{coverFile?.name}</p>
-                        <p className="text-[10px] text-zinc-500">
-                          {c.coverDesc}
-                        </p>
+                        <p className="text-[10px] text-zinc-500">{c.coverDesc}</p>
                       </div>
                     </div>
                   ) : (
@@ -938,31 +1286,31 @@ export default function SubmitPage() {
                   )}
 
                   {coverSizeError && (
-                    <p className="text-[11px] text-rose-300 leading-relaxed">
-                      {coverSizeError}
-                    </p>
+                    <p className="text-[11px] text-rose-300 leading-relaxed">{coverSizeError}</p>
                   )}
                 </div>
               </motion.div>
             )}
           </AnimatePresence>
 
-          {/* 作品名 */}
-          <div className="space-y-2">
-            <label className="text-[11px] font-mono text-zinc-400 uppercase tracking-[0.18em] block">
-              {c.title} <span className="text-[#FACC15]">*</span>
-            </label>
-            <input
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder={entryMode === 'text' ? c.titlePlaceholderText : c.titlePlaceholderFile}
-              required
-              className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-lg px-4 py-2.5 text-xs font-sans placeholder:text-zinc-600 focus:outline-none focus:border-[#FACC15] transition-colors duration-150"
-            />
-          </div>
+          {/* 作品名（FILE / TEXT モード時のみ表示。BATCHは各カードで入力） */}
+          {entryMode !== 'batch' && (
+            <div className="space-y-2">
+              <label className="text-[11px] font-mono text-zinc-400 uppercase tracking-[0.18em] block">
+                {c.title} <span className="text-[#FACC15]">*</span>
+              </label>
+              <input
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder={entryMode === 'text' ? c.titlePlaceholderText : c.titlePlaceholderFile}
+                required
+                className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-lg px-4 py-2.5 text-xs font-sans placeholder:text-zinc-600 focus:outline-none focus:border-[#FACC15] transition-colors duration-150"
+              />
+            </div>
+          )}
 
-          {/* 名義 ＆ 拠点（履歴プルダウン＋ワンタップ選択チップ付き） */}
+          {/* 名義 ＆ 拠点（共通・履歴プルダウン＋ワンタップ選択チップ付き） */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <label className="text-[11px] font-mono text-zinc-400 uppercase tracking-[0.18em] block">
@@ -1070,9 +1418,7 @@ export default function SubmitPage() {
                   <Bell size={12} className="text-[#FACC15]" />
                   <span>{c.digestTitle}</span>
                 </p>
-                <p className="text-[11px] text-zinc-500 font-normal">
-                  {c.digestDesc}
-                </p>
+                <p className="text-[11px] text-zinc-500 font-normal">{c.digestDesc}</p>
               </div>
               <button
                 type="button"
@@ -1101,8 +1447,14 @@ export default function SubmitPage() {
             {uploading ? (
               <>
                 <Loader2 size={15} className="animate-spin" />
-                <span>{c.publishing} {uploadProgress}%</span>
+                <span>
+                  {entryMode === 'batch' && batchProgress
+                    ? c.batchPublishing(batchProgress.done, batchProgress.total)
+                    : `${c.publishing} ${uploadProgress}%`}
+                </span>
               </>
+            ) : entryMode === 'batch' ? (
+              <span>{c.batchPublishBtn(Math.min(batchItems.length, remainingSlots))}</span>
             ) : (
               <span>{c.publishBtn}</span>
             )}
