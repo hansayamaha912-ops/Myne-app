@@ -158,6 +158,10 @@ export default function SubmitPage() {
   const [location, setLocation] = useState('');
   const [caption, setCaption] = useState('');
 
+  // 履歴候補用ステート
+  const [authorHistory, setAuthorHistory] = useState<string[]>([]);
+  const [locationHistory, setLocationHistory] = useState<string[]>([]);
+
   const [entryMode, setEntryMode] = useState<'file' | 'text'>('file');
   const [file, setFile] = useState<File | null>(null);
   const [mediaType, setMediaType] = useState<MediaType>('image');
@@ -195,6 +199,36 @@ export default function SubmitPage() {
       }
     };
     initCurrentIssue();
+
+    // 入力履歴を取得（よく使う順）
+    const fetchInputHistory = async () => {
+      try {
+        const { data } = await supabase
+          .from('input_history')
+          .select('field_type, value')
+          .order('use_count', { ascending: false })
+          .order('last_used_at', { ascending: false })
+          .limit(40);
+
+        if (data) {
+          setAuthorHistory(
+            data
+              .filter((row) => row.field_type === 'author_name')
+              .map((row) => row.value)
+              .slice(0, 20)
+          );
+          setLocationHistory(
+            data
+              .filter((row) => row.field_type === 'location')
+              .map((row) => row.value)
+              .slice(0, 20)
+          );
+        }
+      } catch (err) {
+        console.error('Failed to fetch input_history:', err);
+      }
+    };
+    fetchInputHistory();
 
     getDigestNotificationStatus().then((status) => {
       setNotifStatus(status);
@@ -440,12 +474,15 @@ export default function SubmitPage() {
       setUploadProgress(80);
 
       const trimmedTitle = title.trim();
+      const trimmedAuthor = authorName.trim();
+      const formattedLocation = location.trim() ? location.trim().toUpperCase() : null;
+
       const { error: postError } = await supabase.from('posts').insert([
         {
           zine_id: targetZine.id,
           title: trimmedTitle,
-          author_name: authorName.trim() || 'ANONYMOUS',
-          location: location.trim() ? location.trim().toUpperCase() : null,
+          author_name: trimmedAuthor || 'ANONYMOUS',
+          location: formattedLocation,
           caption: caption.trim() || null,
           media_type: resolvedMediaType,
           media_url: mediaUrl,
@@ -456,6 +493,24 @@ export default function SubmitPage() {
       ]);
 
       if (postError) throw postError;
+
+      // 入力履歴を自動保存（ANONYMOUS以外）
+      try {
+        if (trimmedAuthor && trimmedAuthor.toUpperCase() !== 'ANONYMOUS') {
+          await supabase.rpc('upsert_input_history', {
+            p_field_type: 'author_name',
+            p_value: trimmedAuthor,
+          });
+        }
+        if (formattedLocation) {
+          await supabase.rpc('upsert_input_history', {
+            p_field_type: 'location',
+            p_value: formattedLocation,
+          });
+        }
+      } catch (historyErr) {
+        console.error('History upsert skipped:', historyErr);
+      }
 
       setUploadProgress(100);
       triggerSuccessHaptic();
@@ -907,7 +962,7 @@ export default function SubmitPage() {
             />
           </div>
 
-          {/* 名義 ＆ 拠点 */}
+          {/* 名義 ＆ 拠点（履歴プルダウン＋ワンタップ選択チップ付き） */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <label className="text-[11px] font-mono text-zinc-400 uppercase tracking-[0.18em] block">
@@ -915,11 +970,38 @@ export default function SubmitPage() {
               </label>
               <input
                 type="text"
+                list="author-history-list"
                 value={authorName}
                 onChange={(e) => setAuthorName(e.target.value)}
                 placeholder={c.contributorPlaceholder}
                 className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-lg px-4 py-2.5 text-xs font-mono placeholder:text-zinc-600 focus:outline-none focus:border-[#FACC15] transition-colors duration-150"
               />
+              <datalist id="author-history-list">
+                {authorHistory.map((name) => (
+                  <option key={name} value={name} />
+                ))}
+              </datalist>
+              {authorHistory.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                  {authorHistory.slice(0, 8).map((name) => (
+                    <button
+                      key={name}
+                      type="button"
+                      onClick={() => {
+                        triggerPageFlipHaptic();
+                        setAuthorName(name);
+                      }}
+                      className={`text-[10px] font-mono px-2 py-0.5 rounded border transition-colors cursor-pointer ${
+                        authorName === name
+                          ? 'bg-[#FACC15] text-zinc-950 border-[#FACC15] font-bold'
+                          : 'bg-zinc-950 text-zinc-400 border-zinc-800 hover:border-[#FACC15] hover:text-[#FACC15]'
+                      }`}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="space-y-2">
@@ -929,11 +1011,38 @@ export default function SubmitPage() {
               </label>
               <input
                 type="text"
+                list="location-history-list"
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
                 placeholder={c.locationPlaceholder}
                 className="w-full bg-[#101014] border border-zinc-800 text-zinc-100 rounded-lg px-4 py-2.5 text-xs font-mono placeholder:text-zinc-600 focus:outline-none focus:border-[#FACC15] transition-colors duration-150"
               />
+              <datalist id="location-history-list">
+                {locationHistory.map((loc) => (
+                  <option key={loc} value={loc} />
+                ))}
+              </datalist>
+              {locationHistory.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                  {locationHistory.slice(0, 8).map((loc) => (
+                    <button
+                      key={loc}
+                      type="button"
+                      onClick={() => {
+                        triggerPageFlipHaptic();
+                        setLocation(loc);
+                      }}
+                      className={`text-[10px] font-mono px-2 py-0.5 rounded border transition-colors cursor-pointer ${
+                        location.toUpperCase() === loc.toUpperCase()
+                          ? 'bg-[#FACC15] text-zinc-950 border-[#FACC15] font-bold'
+                          : 'bg-zinc-950 text-zinc-400 border-zinc-800 hover:border-[#FACC15] hover:text-[#FACC15]'
+                      }`}
+                    >
+                      {loc}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 
